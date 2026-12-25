@@ -15,10 +15,11 @@ public class BusEngineController : MonoBehaviour
     public AudioClip starterSound;
 
     [Header("Engine Settings")]
-    public float maxEngineTorque = 1200f;
-    public float idleRPM = 600f;
-    public float maxRPM = 2200f;
-    public float peakTorqueRPM = 1200f;
+    [Min(1f)] public float maxEngineTorque = 1200f;
+    [Min(1f)] public float idleRPM = 600f;
+    [Min(2f)] public float maxRPM = 2200f;
+    [Min(1f)] public float peakTorqueRPM = 1200f;
+    [Min(0.1f)] public float engineResponse = 5f;
 
     [Header("Engine State")]
     public bool engineRunning;
@@ -30,18 +31,14 @@ public class BusEngineController : MonoBehaviour
     public int currentGear = 1;
     public float reverseGearRatio = 3f;
     public float finalDrive = 4.1f;
-    public float drivetrainEfficiency = 0.85f;
-    public float wheelRadius = 0.5f;
-
-    public float[] gearRatios =
-    {
-        0f, 3.5f, 2.1f, 1.4f, 1f, 0.8f
-    };
+    [Range(0f, 1f)] public float drivetrainEfficiency = 0.85f;
+    [Min(0.1f)] public float wheelRadius = 0.5f;
+    public float[] gearRatios = { 0f, 3.5f, 2.1f, 1.4f, 1f, 0.8f };
 
     [Header("Live Engine Data")]
     public float currentRPM;
     public float speedKmh;
-    public float throttle;
+    [Range(0f, 1f)] public float throttle;
 
     [Header("Safety Status")]
     public bool airBrakeAllowsDriving;
@@ -54,18 +51,10 @@ public class BusEngineController : MonoBehaviour
     void Awake()
     {
         busBody = GetComponent<Rigidbody>();
-
-        if (wheelPhysics == null)
-            wheelPhysics = GetComponent<BusWheelPhysics>();
-
-        if (airBrakeSystem == null)
-            airBrakeSystem = GetComponent<BusAirBrakeSystem>();
-
-        if (engineAudio == null)
-            engineAudio = GetComponent<AudioSource>();
-
-        if (busController == null)
-            busController = GetComponent<BusController>();
+        if (wheelPhysics == null) wheelPhysics = GetComponent<BusWheelPhysics>();
+        if (airBrakeSystem == null) airBrakeSystem = GetComponent<BusAirBrakeSystem>();
+        if (engineAudio == null) engineAudio = GetComponent<AudioSource>();
+        if (busController == null) busController = GetComponent<BusController>();
 
         if (wheelPhysics != null)
             wheelPhysics.useExternalEngineTorque = true;
@@ -88,11 +77,9 @@ public class BusEngineController : MonoBehaviour
 
     void Update()
     {
-        if (busBody == null || wheelPhysics == null)
-            return;
+        if (busBody == null || wheelPhysics == null) return;
 
         speedKmh = busBody.velocity.magnitude * 3.6f;
-
         SyncGear();
         UpdateSafetyStatus();
 
@@ -120,41 +107,24 @@ public class BusEngineController : MonoBehaviour
         airBrakeAllowsDriving = wheelPhysics.AirPressureReady;
         parkingBrakeReleased = !wheelPhysics.ParkingBrakeApplied;
 
-        engineStartAllowed =
-            !engineRunning &&
-            !startingInProgress &&
-            speedKmh <= 1f &&
-            currentGear == 0 &&
-            wheelPhysics.ParkingBrakeApplied;
+        engineStartAllowed = !engineRunning && !startingInProgress &&
+                             speedKmh <= 1f && currentGear == 0 &&
+                             wheelPhysics.ParkingBrakeApplied;
 
-        if (engineRunning)
-            engineStatus = "ENGINE RUNNING";
-        else if (startingInProgress)
-            engineStatus = "STARTING ENGINE";
-        else if (currentGear != 0)
-            engineStatus = "SELECT NEUTRAL";
-        else if (!wheelPhysics.ParkingBrakeApplied)
-            engineStatus = "APPLY PARKING BRAKE";
-        else
-            engineStatus = "ENGINE STOPPED";
+        if (engineRunning) engineStatus = "ENGINE RUNNING";
+        else if (startingInProgress) engineStatus = "STARTING ENGINE";
+        else if (currentGear != 0) engineStatus = "SELECT NEUTRAL";
+        else if (!wheelPhysics.ParkingBrakeApplied) engineStatus = "APPLY PARKING BRAKE";
+        else engineStatus = "ENGINE STOPPED";
     }
 
     bool CanProduceDriveTorque()
     {
-        if (!engineRunning)
+        if (!engineRunning || !wheelPhysics.AirPressureReady ||
+            wheelPhysics.ParkingBrakeApplied)
             return false;
 
-        if (!wheelPhysics.AirPressureReady)
-            return false;
-
-        if (wheelPhysics.ParkingBrakeApplied)
-            return false;
-
-        if (airBrakeSystem != null &&
-            airBrakeSystem.emergencyBrakeActive)
-            return false;
-
-        return true;
+        return airBrakeSystem == null || !airBrakeSystem.emergencyBrakeActive;
     }
 
     void UpdateEngine()
@@ -162,65 +132,43 @@ public class BusEngineController : MonoBehaviour
         float ratio = 0f;
 
         if (currentGear == -1)
-        {
             ratio = reverseGearRatio;
-        }
         else if (currentGear > 0 && gearRatios != null &&
                  currentGear < gearRatios.Length)
-        {
             ratio = gearRatios[currentGear];
-        }
 
         float driverThrottle = wheelPhysics.throttle;
+        throttle = driverThrottle;
+
         float safeMaxRPM = Mathf.Max(idleRPM + 1f, maxRPM);
         float targetRPM = idleRPM;
 
         if (currentGear != 0 && ratio > 0f)
         {
-            float safeWheelRadius = Mathf.Max(0.1f, wheelRadius);
-
-            float wheelRPM =
-                speedKmh / 3.6f /
-                (2f * Mathf.PI * safeWheelRadius) * 60f;
-
-            targetRPM = wheelRPM * ratio * finalDrive;
+            float safeRadius = Mathf.Max(0.1f, wheelRadius);
+            float wheelRPM = speedKmh / 3.6f /
+                             (2f * Mathf.PI * safeRadius) * 60f;
+            targetRPM = wheelRPM * ratio * Mathf.Max(0.1f, finalDrive);
 
             if (speedKmh < 1f)
-            {
-                targetRPM = idleRPM +
-                    driverThrottle *
-                    (safeMaxRPM - idleRPM) * 0.25f;
-            }
+                targetRPM = idleRPM + driverThrottle *
+                            (safeMaxRPM - idleRPM) * 0.25f;
         }
 
-        currentRPM = Mathf.Clamp(
-            Mathf.Lerp(
-                currentRPM,
-                targetRPM,
-                Time.deltaTime * 5f
-            ),
-            idleRPM,
-            safeMaxRPM
-        );
+        targetRPM = Mathf.Clamp(targetRPM, idleRPM, safeMaxRPM);
+        currentRPM = Mathf.Lerp(currentRPM, targetRPM,
+                                Time.deltaTime * Mathf.Max(0.1f, engineResponse));
 
         float torqueFactor = Mathf.Clamp01(
-            1f - Mathf.Abs(currentRPM - peakTorqueRPM) /
-            safeMaxRPM
-        );
+            1f - Mathf.Abs(currentRPM - peakTorqueRPM) / safeMaxRPM);
 
-        float engineTorque =
-            maxEngineTorque *
-            (0.65f + torqueFactor * 0.35f);
-
+        float engineTorque = maxEngineTorque * (0.65f + torqueFactor * 0.35f);
         float wheelTorque = 0f;
 
-        if (currentGear != 0 &&
-            ratio > 0f &&
-            CanProduceDriveTorque())
+        if (currentGear != 0 && ratio > 0f && CanProduceDriveTorque())
         {
-            wheelTorque =
-                engineTorque * ratio *
-                finalDrive * drivetrainEfficiency;
+            wheelTorque = engineTorque * driverThrottle * ratio *
+                          Mathf.Max(0.1f, finalDrive) * drivetrainEfficiency;
         }
 
         wheelPhysics.SetEngineTorque(wheelTorque);
@@ -228,30 +176,23 @@ public class BusEngineController : MonoBehaviour
 
     void UpdateEngineSound()
     {
-        if (engineAudio == null)
-            return;
+        if (engineAudio == null) return;
 
         if (engineAudio.clip != null && !engineAudio.isPlaying)
             engineAudio.Play();
 
-        float rpmRatio = Mathf.Clamp01(
-            currentRPM / Mathf.Max(1f, maxRPM)
-        );
-
+        float rpmRatio = Mathf.Clamp01(currentRPM / Mathf.Max(1f, maxRPM));
         engineAudio.pitch = Mathf.Lerp(0.8f, 1.5f, rpmRatio);
         engineAudio.volume = Mathf.Lerp(0.2f, 0.9f, rpmRatio);
     }
 
     public bool StartEngine()
     {
-        if (engineRunning || startingInProgress)
-            return false;
-
-        if (busBody == null || wheelPhysics == null)
+        if (engineRunning || startingInProgress || busBody == null ||
+            wheelPhysics == null)
             return false;
 
         speedKmh = busBody.velocity.magnitude * 3.6f;
-
         SyncGear();
 
         if (speedKmh > 1f)
@@ -277,21 +218,16 @@ public class BusEngineController : MonoBehaviour
         ignitionOn = true;
         startingInProgress = true;
 
-        if (starterSound != null)
+        if (starterSound != null && engineAudio != null)
             engineAudio.PlayOneShot(starterSound);
 
-        Invoke(
-            nameof(CompleteEngineStart),
-            Mathf.Max(0.1f, engineStartDelay)
-        );
-
+        Invoke(nameof(CompleteEngineStart), Mathf.Max(0.1f, engineStartDelay));
         return true;
     }
 
     void CompleteEngineStart()
     {
-        if (!ignitionOn || !startingInProgress)
-            return;
+        if (!ignitionOn || !startingInProgress) return;
 
         startingInProgress = false;
         ignitionOn = false;
@@ -300,8 +236,6 @@ public class BusEngineController : MonoBehaviour
 
         if (airBrakeSystem != null)
             airBrakeSystem.SetEngineRunning(true);
-
-        Debug.Log("Engine started. Air compressor activated.");
     }
 
     public void StopEngine()
@@ -324,21 +258,16 @@ public class BusEngineController : MonoBehaviour
             airBrakeSystem.SetEngineRunning(false);
 
         engineStatus = "ENGINE STOPPED";
-
-        Debug.Log("Bus engine stopped.");
     }
 
     public void SetThrottle(float value)
     {
-        throttle = engineRunning
-            ? Mathf.Clamp01(value)
-            : 0f;
+        throttle = engineRunning ? Mathf.Clamp01(value) : 0f;
     }
 
     public void ShiftUp()
     {
         int nextGear = Mathf.Clamp(currentGear + 1, 0, 5);
-
         if (busController != null)
             busController.SelectGear((BusController.Gear)nextGear);
         else
@@ -348,7 +277,6 @@ public class BusEngineController : MonoBehaviour
     public void ShiftDown()
     {
         int nextGear = Mathf.Clamp(currentGear - 1, -1, 5);
-
         if (busController != null)
             busController.SelectGear((BusController.Gear)nextGear);
         else
