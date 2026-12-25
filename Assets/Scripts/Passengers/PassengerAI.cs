@@ -25,6 +25,9 @@ public class PassengerAI : MonoBehaviour
     public Transform assignedSeat;
     public Transform exitPoint;
 
+    [Header("Bus Seat Manager")]
+    public BusSeatManager seatManager;
+
     [Header("Animation")]
     public Animator animator;
 
@@ -33,6 +36,7 @@ public class PassengerAI : MonoBehaviour
     public float walkingSpeed = 1.5f;
 
     private bool hasBoarded;
+    private int reservedSeatIndex = -1;
 
     void Start()
     {
@@ -68,12 +72,18 @@ public class PassengerAI : MonoBehaviour
         }
     }
 
-    public void StartBoarding(Transform entrance)
+    public void StartBoarding(
+        Transform entrance,
+        BusSeatManager manager)
     {
         if (currentState != PassengerState.Waiting)
             return;
 
+        if (entrance == null || manager == null)
+            return;
+
         busEntrance = entrance;
+        seatManager = manager;
 
         currentState = PassengerState.WalkingToBus;
 
@@ -82,23 +92,39 @@ public class PassengerAI : MonoBehaviour
 
     void CheckBusArrival()
     {
-        if (ReachedDestination())
-        {
-            currentState = PassengerState.Boarding;
-
-            UpdateAnimation(false);
-        }
-    }
-
-    public void AssignSeat(Transform seat)
-    {
-        if (currentState != PassengerState.Boarding)
+        if (!ReachedDestination())
             return;
 
-        assignedSeat = seat;
+        currentState = PassengerState.Boarding;
+        UpdateAnimation(false);
 
-        if (assignedSeat != null)
-            MoveTo(assignedSeat);
+        if (seatManager == null)
+        {
+            Debug.LogWarning(
+                "Passenger has no BusSeatManager."
+            );
+            currentState = PassengerState.Waiting;
+            return;
+        }
+
+        if (!seatManager.TryReserveSeat(out reservedSeatIndex))
+        {
+            Debug.Log("No available seats for passenger.");
+            currentState = PassengerState.Waiting;
+            return;
+        }
+
+        assignedSeat = seatManager.GetSeat(reservedSeatIndex);
+
+        if (assignedSeat == null)
+        {
+            seatManager.ReleaseSeat(reservedSeatIndex);
+            reservedSeatIndex = -1;
+            currentState = PassengerState.Waiting;
+            return;
+        }
+
+        MoveTo(assignedSeat);
     }
 
     void CheckSeatArrival()
@@ -106,37 +132,50 @@ public class PassengerAI : MonoBehaviour
         if (assignedSeat == null)
             return;
 
-        if (ReachedDestination())
+        if (!ReachedDestination())
+            return;
+
+        if (agent != null)
         {
-            if (agent != null)
-                agent.enabled = false;
-
-            transform.SetParent(assignedSeat);
-
-            transform.SetPositionAndRotation(
-                assignedSeat.position,
-                assignedSeat.rotation
-            );
-
-            currentState = PassengerState.Seated;
-            hasBoarded = true;
-
-            UpdateAnimation(false);
+            agent.isStopped = true;
+            agent.enabled = false;
         }
+
+        transform.SetParent(assignedSeat);
+
+        transform.SetPositionAndRotation(
+            assignedSeat.position,
+            assignedSeat.rotation
+        );
+
+        currentState = PassengerState.Seated;
+        hasBoarded = true;
+
+        UpdateAnimation(false);
     }
 
     public void StartExiting(Transform exit)
     {
         if (!hasBoarded ||
-            currentState != PassengerState.Seated)
+            currentState != PassengerState.Seated ||
+            exit == null)
             return;
 
         exitPoint = exit;
 
+        if (seatManager != null && reservedSeatIndex >= 0)
+        {
+            seatManager.ReleaseSeat(reservedSeatIndex);
+            reservedSeatIndex = -1;
+        }
+
         transform.SetParent(null);
 
         if (agent != null)
+        {
             agent.enabled = true;
+            agent.isStopped = false;
+        }
 
         currentState = PassengerState.Exiting;
 
@@ -161,7 +200,13 @@ public class PassengerAI : MonoBehaviour
             return;
 
         agent.isStopped = false;
-        agent.SetDestination(target.position);
+
+        if (agent.isOnNavMesh)
+            agent.SetDestination(target.position);
+        else
+            Debug.LogWarning(
+                "Passenger is not positioned on a NavMesh."
+            );
 
         UpdateAnimation(true);
     }
@@ -180,13 +225,16 @@ public class PassengerAI : MonoBehaviour
     void UpdateAnimation(bool walking)
     {
         if (animator != null)
-        {
             animator.SetBool("IsWalking", walking);
-        }
     }
 
     public bool HasBoarded()
     {
         return hasBoarded;
+    }
+
+    public int GetReservedSeatIndex()
+    {
+        return reservedSeatIndex;
     }
 }
