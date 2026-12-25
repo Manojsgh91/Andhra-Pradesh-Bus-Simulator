@@ -9,8 +9,9 @@ public class BusLightingController : MonoBehaviour
         Manual
     }
 
-    [Header("Vehicle")]
+    [Header("Vehicle References")]
     public BusController busController;
+    public BusAirBrakeSystem airBrakeSystem;
 
     [Header("Headlight Settings")]
     public HeadlightMode headlightMode =
@@ -19,6 +20,7 @@ public class BusLightingController : MonoBehaviour
     public bool isNight;
     public bool manualHeadlightsOn;
     public bool highBeamOn;
+    public bool actualHeadlightsOn;
 
     [Header("Headlight Objects")]
     public Light[] lowBeamLights;
@@ -40,18 +42,28 @@ public class BusLightingController : MonoBehaviour
     public bool parkingLightsOn;
 
     [Header("Blink Settings")]
+    [Min(0.1f)]
     public float blinkInterval = 0.45f;
+
+    [Header("Live Status")]
+    public bool brakeLightsActive;
+    public bool reverseLightsActive;
+    public bool indicatorsBlinking;
 
     private float blinkTimer;
     private bool blinkState;
 
-    private bool actualHeadlightsOn;
-
-    void Start()
+    void Awake()
     {
         if (busController == null)
             busController = GetComponent<BusController>();
 
+        if (airBrakeSystem == null)
+            airBrakeSystem = GetComponent<BusAirBrakeSystem>();
+    }
+
+    void Start()
+    {
         UpdateAllLights();
     }
 
@@ -72,41 +84,53 @@ public class BusLightingController : MonoBehaviour
             ? isNight
             : manualHeadlightsOn;
 
-        SetLights(
-            lowBeamLights,
-            actualHeadlightsOn
-        );
+        SetLights(lowBeamLights, actualHeadlightsOn);
 
         SetLights(
             highBeamLights,
             actualHeadlightsOn && highBeamOn
         );
+
+        if (!actualHeadlightsOn)
+            SetLights(highBeamLights, false);
     }
 
     void UpdateBrakeLights()
     {
-        bool braking = busController != null &&
-            (busController.brake > 0.05f ||
-             busController.handbrake > 0.05f);
+        bool normalBraking = busController != null &&
+            busController.brake > 0.05f;
 
-        SetLights(brakeLights, braking);
+        bool parkingBrakeApplied =
+            airBrakeSystem != null &&
+            airBrakeSystem.parkingBrakeApplied;
+
+        bool emergencyBraking =
+            airBrakeSystem != null &&
+            airBrakeSystem.emergencyBrakeActive;
+
+        brakeLightsActive =
+            normalBraking ||
+            parkingBrakeApplied ||
+            emergencyBraking;
+
+        SetLights(brakeLights, brakeLightsActive);
     }
 
     void UpdateReverseLights()
     {
-        bool reversing = busController != null &&
+        reverseLightsActive = busController != null &&
             busController.currentGear ==
             BusController.Gear.Reverse;
 
-        SetLights(reverseLights, reversing);
+        SetLights(reverseLights, reverseLightsActive);
     }
 
     void UpdateParkingLights()
     {
-        SetLights(
-            parkingLights,
-            parkingLightsOn || actualHeadlightsOn
-        );
+        bool lightsActive =
+            parkingLightsOn || actualHeadlightsOn;
+
+        SetLights(parkingLights, lightsActive);
     }
 
     void UpdateIndicators()
@@ -130,9 +154,12 @@ public class BusLightingController : MonoBehaviour
 
     void UpdateBlinking()
     {
-        if (!leftIndicatorOn &&
-            !rightIndicatorOn &&
-            !hazardLightsOn)
+        indicatorsBlinking =
+            leftIndicatorOn ||
+            rightIndicatorOn ||
+            hazardLightsOn;
+
+        if (!indicatorsBlinking)
         {
             blinkState = false;
             blinkTimer = 0f;
@@ -141,7 +168,7 @@ public class BusLightingController : MonoBehaviour
 
         blinkTimer += Time.deltaTime;
 
-        if (blinkTimer >= blinkInterval)
+        if (blinkTimer >= Mathf.Max(0.1f, blinkInterval))
         {
             blinkTimer = 0f;
             blinkState = !blinkState;
@@ -198,6 +225,9 @@ public class BusLightingController : MonoBehaviour
 
     public void ToggleLeftIndicator()
     {
+        if (hazardLightsOn)
+            hazardLightsOn = false;
+
         leftIndicatorOn = !leftIndicatorOn;
 
         if (leftIndicatorOn)
@@ -206,6 +236,9 @@ public class BusLightingController : MonoBehaviour
 
     public void ToggleRightIndicator()
     {
+        if (hazardLightsOn)
+            hazardLightsOn = false;
+
         rightIndicatorOn = !rightIndicatorOn;
 
         if (rightIndicatorOn)
@@ -222,6 +255,14 @@ public class BusLightingController : MonoBehaviour
         leftIndicatorOn = false;
         rightIndicatorOn = false;
         hazardLightsOn = false;
+
+        UpdateIndicators();
+    }
+
+    public void CancelTurnIndicator()
+    {
+        leftIndicatorOn = false;
+        rightIndicatorOn = false;
 
         UpdateIndicators();
     }
