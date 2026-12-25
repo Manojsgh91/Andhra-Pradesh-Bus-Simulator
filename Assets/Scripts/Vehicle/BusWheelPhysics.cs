@@ -39,6 +39,11 @@ public class BusWheelPhysics : MonoBehaviour
     [Range(0f, 1f)]
     public float handbrake;
 
+    [Header("Pneumatic Air Brake")]
+    public BusAirBrakeSystem airBrakeSystem;
+    public bool useAirBrakeSystem = true;
+    public float minimumDrivePressure = 6.5f;
+
     private Rigidbody busBody;
 
     public float SpeedKmh
@@ -55,6 +60,7 @@ public class BusWheelPhysics : MonoBehaviour
         get
         {
             if (busBody == null) return 0f;
+
             return Vector3.Dot(
                 busBody.velocity,
                 transform.forward
@@ -62,10 +68,35 @@ public class BusWheelPhysics : MonoBehaviour
         }
     }
 
+    public bool AirPressureReady
+    {
+        get
+        {
+            if (!useAirBrakeSystem || airBrakeSystem == null)
+                return true;
+
+            return airBrakeSystem.airPressureReady;
+        }
+    }
+
+    public bool ParkingBrakeApplied
+    {
+        get
+        {
+            if (!useAirBrakeSystem || airBrakeSystem == null)
+                return handbrake > 0.5f;
+
+            return airBrakeSystem.parkingBrakeApplied;
+        }
+    }
+
     void Awake()
     {
         busBody = GetComponent<Rigidbody>();
         busBody.mass = 12000f;
+
+        if (airBrakeSystem == null)
+            airBrakeSystem = GetComponent<BusAirBrakeSystem>();
     }
 
     void FixedUpdate()
@@ -74,15 +105,55 @@ public class BusWheelPhysics : MonoBehaviour
             driveDirection, -1, 1
         );
 
-        float torque = throttle * motorTorque * direction;
-        float braking = brake * brakeTorque;
-        float parkingBrake = handbrake * brakeTorque;
+        float allowedThrottle = throttle;
+
+        float serviceBrakeDemand = brake;
+        float parkingBrakeDemand = handbrake;
+
+        if (useAirBrakeSystem && airBrakeSystem != null)
+        {
+            airBrakeSystem.SetServiceBrake(brake);
+
+            if (handbrake > 0.5f)
+                airBrakeSystem.ApplyParkingBrake();
+
+            if (!airBrakeSystem.airPressureReady)
+                allowedThrottle = 0f;
+
+            if (airBrakeSystem.emergencyBrakeActive)
+                allowedThrottle = 0f;
+
+            float pressureFactor = Mathf.Clamp01(
+                airBrakeSystem.AveragePressure /
+                minimumDrivePressure
+            );
+
+            serviceBrakeDemand *= pressureFactor;
+
+            parkingBrakeDemand =
+                airBrakeSystem.EffectiveBrakeDemand;
+
+            if (airBrakeSystem.emergencyBrakeActive)
+            {
+                serviceBrakeDemand = 1f;
+                parkingBrakeDemand = 1f;
+            }
+        }
+
+        float torque =
+            allowedThrottle * motorTorque * direction;
+
+        float braking =
+            serviceBrakeDemand * brakeTorque;
+
+        float parkingBraking =
+            parkingBrakeDemand * brakeTorque;
 
         if (rearLeft != null)
         {
             rearLeft.motorTorque = torque;
             rearLeft.brakeTorque = Mathf.Max(
-                braking, parkingBrake
+                braking, parkingBraking
             );
         }
 
@@ -90,7 +161,7 @@ public class BusWheelPhysics : MonoBehaviour
         {
             rearRight.motorTorque = torque;
             rearRight.brakeTorque = Mathf.Max(
-                braking, parkingBrake
+                braking, parkingBraking
             );
         }
 
@@ -98,6 +169,7 @@ public class BusWheelPhysics : MonoBehaviour
         {
             frontLeft.steerAngle =
                 steering * maxSteeringAngle;
+
             frontLeft.brakeTorque = braking;
         }
 
@@ -105,6 +177,7 @@ public class BusWheelPhysics : MonoBehaviour
         {
             frontRight.steerAngle =
                 steering * maxSteeringAngle;
+
             frontRight.brakeTorque = braking;
         }
 
@@ -159,5 +232,35 @@ public class BusWheelPhysics : MonoBehaviour
     public void SetHandbrake(float value)
     {
         handbrake = Mathf.Clamp01(value);
+
+        if (useAirBrakeSystem && airBrakeSystem != null)
+        {
+            if (handbrake > 0.5f)
+                airBrakeSystem.ApplyParkingBrake();
+        }
+    }
+
+    public bool ReleaseParkingBrake()
+    {
+        if (!useAirBrakeSystem || airBrakeSystem == null)
+        {
+            handbrake = 0f;
+            return true;
+        }
+
+        bool released = airBrakeSystem.ReleaseParkingBrake();
+
+        if (released)
+            handbrake = 0f;
+
+        return released;
+    }
+
+    public void ApplyParkingBrake()
+    {
+        handbrake = 1f;
+
+        if (useAirBrakeSystem && airBrakeSystem != null)
+            airBrakeSystem.ApplyParkingBrake();
     }
 }
