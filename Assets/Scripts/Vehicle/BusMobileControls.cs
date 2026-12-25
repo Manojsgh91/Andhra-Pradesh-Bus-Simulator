@@ -19,6 +19,7 @@ public class BusMobileControls : MonoBehaviour
     [Range(0.1f, 1f)]
     public float steeringSensitivity = 0.7f;
 
+    [Min(0.1f)]
     public float steeringSmoothness = 5f;
 
     [Header("Steering Wheel Input")]
@@ -29,21 +30,40 @@ public class BusMobileControls : MonoBehaviour
     public bool leftPressed;
     public bool rightPressed;
 
+    [Header("Live Steering")]
+    [Range(-1f, 1f)]
+    public float currentSteering;
+
     private float targetSteering;
 
     private const string SteeringPreference =
         "BusSteeringStyle";
 
-    void Start()
+    private const string SensitivityPreference =
+        "BusSteeringSensitivity";
+
+    void Awake()
     {
         if (busController == null)
             busController = GetComponent<BusController>();
+    }
 
+    void Start()
+    {
         steeringStyle = (SteeringStyle)
-            PlayerPrefs.GetInt(
-                SteeringPreference,
-                0
+            Mathf.Clamp(
+                PlayerPrefs.GetInt(
+                    SteeringPreference, 0
+                ),
+                0, 1
             );
+
+        steeringSensitivity = Mathf.Clamp(
+            PlayerPrefs.GetFloat(
+                SensitivityPreference, 0.7f
+            ),
+            0.1f, 1f
+        );
     }
 
     void Update()
@@ -52,8 +72,24 @@ public class BusMobileControls : MonoBehaviour
             return;
 
         if (busController.autopilotEnabled)
+        {
+            ResetSteeringInput();
             return;
+        }
 
+        CalculateTargetSteering();
+
+        currentSteering = Mathf.MoveTowards(
+            currentSteering,
+            targetSteering,
+            steeringSmoothness * Time.deltaTime
+        );
+
+        busController.SetSteering(currentSteering);
+    }
+
+    void CalculateTargetSteering()
+    {
         if (steeringStyle ==
             SteeringStyle.SteeringWheel)
         {
@@ -74,18 +110,17 @@ public class BusMobileControls : MonoBehaviour
             targetSteering =
                 direction * steeringSensitivity;
         }
+    }
 
-        float currentSteering =
-            Mathf.Lerp(
-                busController.steering,
-                targetSteering,
-                steeringSmoothness *
-                Time.deltaTime
-            );
+    void ResetSteeringInput()
+    {
+        steeringWheelInput = 0f;
+        leftPressed = false;
+        rightPressed = false;
+        targetSteering = 0f;
+        currentSteering = 0f;
 
-        busController.SetSteering(
-            currentSteering
-        );
+        busController.SetSteering(0f);
     }
 
     public void SetSteeringWheelMode()
@@ -93,9 +128,7 @@ public class BusMobileControls : MonoBehaviour
         steeringStyle =
             SteeringStyle.SteeringWheel;
 
-        leftPressed = false;
-        rightPressed = false;
-
+        ResetSteeringInput();
         SaveSteeringSetting();
     }
 
@@ -104,8 +137,7 @@ public class BusMobileControls : MonoBehaviour
         steeringStyle =
             SteeringStyle.LeftRightButtons;
 
-        steeringWheelInput = 0f;
-
+        ResetSteeringInput();
         SaveSteeringSetting();
     }
 
@@ -139,6 +171,13 @@ public class BusMobileControls : MonoBehaviour
     {
         steeringSensitivity =
             Mathf.Clamp(value, 0.1f, 1f);
+
+        PlayerPrefs.SetFloat(
+            SensitivityPreference,
+            steeringSensitivity
+        );
+
+        PlayerPrefs.Save();
     }
 
     void SaveSteeringSetting()
@@ -149,5 +188,13 @@ public class BusMobileControls : MonoBehaviour
         );
 
         PlayerPrefs.Save();
+    }
+
+    void OnDisable()
+    {
+        if (busController != null)
+            busController.SetSteering(0f);
+
+        ResetSteeringInput();
     }
 }
