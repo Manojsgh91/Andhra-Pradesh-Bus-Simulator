@@ -9,6 +9,7 @@ public class BusEngineController : MonoBehaviour
     public BusAirBrakeSystem airBrakeSystem;
     public BusData busData;
     public AudioSource engineAudio;
+    public BusController busController;
 
     [Header("Engine Settings")]
     public float maxEngineTorque = 1200f;
@@ -23,6 +24,7 @@ public class BusEngineController : MonoBehaviour
 
     [Header("Transmission")]
     public int currentGear = 1;
+    public float reverseGearRatio = 3.0f;
     public float finalDrive = 4.1f;
     public float drivetrainEfficiency = 0.85f;
     public float wheelRadius = 0.5f;
@@ -42,6 +44,10 @@ public class BusEngineController : MonoBehaviour
     public float speedKmh;
     public float throttle;
 
+    [Header("Safety Status")]
+    public bool airBrakeAllowsDriving;
+    public bool parkingBrakeReleased;
+
     private Rigidbody busBody;
 
     void Awake()
@@ -56,6 +62,9 @@ public class BusEngineController : MonoBehaviour
 
         if (engineAudio == null)
             engineAudio = GetComponent<AudioSource>();
+
+        if (busController == null)
+            busController = GetComponent<BusController>();
 
         if (wheelPhysics != null)
             wheelPhysics.useExternalEngineTorque = true;
@@ -83,6 +92,9 @@ public class BusEngineController : MonoBehaviour
 
         speedKmh = busBody.velocity.magnitude * 3.6f;
 
+        SyncGear();
+        UpdateSafetyStatus();
+
         if (engineRunning)
         {
             UpdateEngine();
@@ -96,24 +108,63 @@ public class BusEngineController : MonoBehaviour
         }
     }
 
+    void SyncGear()
+    {
+        if (busController != null)
+            currentGear = (int)busController.currentGear;
+    }
+
+    void UpdateSafetyStatus()
+    {
+        airBrakeAllowsDriving = wheelPhysics.AirPressureReady;
+        parkingBrakeReleased = !wheelPhysics.ParkingBrakeApplied;
+    }
+
+    bool CanProduceDriveTorque()
+    {
+        if (!engineRunning)
+            return false;
+
+        if (!wheelPhysics.AirPressureReady)
+            return false;
+
+        if (wheelPhysics.ParkingBrakeApplied)
+            return false;
+
+        if (airBrakeSystem != null &&
+            airBrakeSystem.emergencyBrakeActive)
+            return false;
+
+        return true;
+    }
+
     void UpdateEngine()
     {
-        int safeGear = Mathf.Clamp(
-            currentGear,
-            0,
-            gearRatios.Length - 1
-        );
+        float ratio;
 
-        float ratio = gearRatios[safeGear];
+        if (currentGear == -1)
+        {
+            ratio = reverseGearRatio;
+        }
+        else if (currentGear == 0)
+        {
+            ratio = 0f;
+        }
+        else
+        {
+            int safeGear = Mathf.Clamp(
+                currentGear,
+                0,
+                gearRatios.Length - 1
+            );
 
-        float driverThrottle = Mathf.Max(
-            throttle,
-            wheelPhysics.throttle
-        );
+            ratio = gearRatios[safeGear];
+        }
 
+        float driverThrottle = wheelPhysics.throttle;
         float targetRPM = idleRPM;
 
-        if (currentGear > 0 && ratio > 0f)
+        if (currentGear != 0 && ratio > 0f)
         {
             float safeWheelRadius = Mathf.Max(0.1f, wheelRadius);
 
@@ -148,10 +199,15 @@ public class BusEngineController : MonoBehaviour
             maxEngineTorque *
             (0.65f + torqueFactor * 0.35f);
 
-        float wheelTorque = currentGear == 0
-            ? 0f
-            : engineTorque * ratio *
-              finalDrive * drivetrainEfficiency;
+        float wheelTorque = 0f;
+
+        if (currentGear != 0 && ratio > 0f &&
+            CanProduceDriveTorque())
+        {
+            wheelTorque =
+                engineTorque * ratio *
+                finalDrive * drivetrainEfficiency;
+        }
 
         wheelPhysics.SetEngineTorque(wheelTorque);
     }
@@ -240,25 +296,30 @@ public class BusEngineController : MonoBehaviour
 
     public void ShiftUp()
     {
-        currentGear = Mathf.Clamp(
-            currentGear + 1,
-            0,
-            gearRatios.Length - 1
-        );
+        int nextGear = Mathf.Clamp(currentGear + 1, 0, 5);
+
+        if (busController != null)
+            busController.SelectGear((BusController.Gear)nextGear);
+        else
+            currentGear = nextGear;
     }
 
     public void ShiftDown()
     {
-        currentGear = Mathf.Clamp(
-            currentGear - 1,
-            0,
-            gearRatios.Length - 1
-        );
+        int nextGear = Mathf.Clamp(currentGear - 1, -1, 5);
+
+        if (busController != null)
+            busController.SelectGear((BusController.Gear)nextGear);
+        else
+            currentGear = nextGear;
     }
 
     public void SetNeutral()
     {
-        currentGear = 0;
+        if (busController != null)
+            busController.SelectGear(BusController.Gear.Neutral);
+        else
+            currentGear = 0;
 
         if (wheelPhysics != null)
             wheelPhysics.SetEngineTorque(0f);
