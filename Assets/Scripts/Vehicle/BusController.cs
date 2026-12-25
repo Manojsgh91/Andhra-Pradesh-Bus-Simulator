@@ -30,27 +30,28 @@ public class BusController : MonoBehaviour
     [Range(0f, 1f)] public float brake;
     [Range(-1f, 1f)] public float steering;
     [Range(0f, 1f)] public float handbrake;
+    [Range(0f, 1f)] public float clutchInput;
 
     [Header("Transmission")]
     public Gear currentGear = Gear.First;
 
     [Header("Gear Safety")]
-    public float gearChangeSpeedLimitKmh = 1f;
-    [Range(0f, 1f)]
-    public float minimumBrakeToChangeDirection = 0.2f;
+    [Min(0f)] public float gearChangeSpeedLimitKmh = 1f;
+    [Range(0f, 1f)] public float minimumBrakeToChangeDirection = 0.2f;
+    [Range(0f, 1f)] public float minimumClutchToShift = 0.8f;
 
     private int lastSelectedDirection = 1;
 
     [Header("Speed Limits")]
-    public float maximumForwardSpeedKmh = 80f;
-    public float maximumReverseSpeedKmh = 15f;
+    [Min(1f)] public float maximumForwardSpeedKmh = 80f;
+    [Min(1f)] public float maximumReverseSpeedKmh = 15f;
     public float currentSpeedKmh;
 
     [Header("Automatic Gearbox")]
-    public float firstGearLimit = 12f;
-    public float secondGearLimit = 25f;
-    public float thirdGearLimit = 40f;
-    public float fourthGearLimit = 60f;
+    [Min(1f)] public float firstGearLimit = 12f;
+    [Min(1f)] public float secondGearLimit = 25f;
+    [Min(1f)] public float thirdGearLimit = 40f;
+    [Min(1f)] public float fourthGearLimit = 60f;
 
     [Header("Autopilot")]
     public bool autopilotEnabled;
@@ -75,10 +76,7 @@ public class BusController : MonoBehaviour
             return;
 
         currentSpeedKmh = wheelPhysics.SpeedKmh;
-
-        drivingMode = autopilotEnabled
-            ? DrivingMode.Autopilot
-            : DrivingMode.Manual;
+        drivingMode = autopilotEnabled ? DrivingMode.Autopilot : DrivingMode.Manual;
 
         if (gearboxMode == GearboxMode.Automatic &&
             currentGear != Gear.Neutral &&
@@ -92,19 +90,21 @@ public class BusController : MonoBehaviour
 
     void UpdateAutomaticGearbox()
     {
-        float speed = currentSpeedKmh;
+        float speed = Mathf.Abs(wheelPhysics.ForwardSpeedKmh);
+        Gear targetGear;
 
         if (speed < firstGearLimit)
-            currentGear = Gear.First;
+            targetGear = Gear.First;
         else if (speed < secondGearLimit)
-            currentGear = Gear.Second;
+            targetGear = Gear.Second;
         else if (speed < thirdGearLimit)
-            currentGear = Gear.Third;
+            targetGear = Gear.Third;
         else if (speed < fourthGearLimit)
-            currentGear = Gear.Fourth;
+            targetGear = Gear.Fourth;
         else
-            currentGear = Gear.Fifth;
+            targetGear = Gear.Fifth;
 
+        currentGear = targetGear;
         lastSelectedDirection = 1;
     }
 
@@ -112,11 +112,14 @@ public class BusController : MonoBehaviour
     {
         allowedThrottle = throttle;
 
-        if (engineController != null &&
-            !engineController.engineRunning)
-        {
+        if (engineController != null && !engineController.engineRunning)
             allowedThrottle = 0f;
-        }
+
+        if (brake > 0.02f || handbrake > 0.5f)
+            allowedThrottle = 0f;
+
+        if (wheelPhysics.ParkingBrakeApplied || !wheelPhysics.AirPressureReady)
+            allowedThrottle = 0f;
 
         float forwardSpeed = wheelPhysics.ForwardSpeedKmh;
 
@@ -126,9 +129,7 @@ public class BusController : MonoBehaviour
         }
         else if (currentGear == Gear.Reverse)
         {
-            float reverseSpeed = Mathf.Max(0f, -forwardSpeed);
-
-            if (reverseSpeed >= maximumReverseSpeedKmh)
+            if (forwardSpeed <= -maximumReverseSpeedKmh)
                 allowedThrottle = 0f;
         }
         else if (forwardSpeed >= maximumForwardSpeedKmh)
@@ -143,25 +144,11 @@ public class BusController : MonoBehaviour
         wheelPhysics.SetHandbrake(handbrake);
     }
 
-    public void SetThrottle(float value)
-    {
-        throttle = Mathf.Clamp01(value);
-    }
-
-    public void SetBrake(float value)
-    {
-        brake = Mathf.Clamp01(value);
-    }
-
-    public void SetSteering(float value)
-    {
-        steering = Mathf.Clamp(value, -1f, 1f);
-    }
-
-    public void SetHandbrake(float value)
-    {
-        handbrake = Mathf.Clamp01(value);
-    }
+    public void SetThrottle(float value) { throttle = Mathf.Clamp01(value); }
+    public void SetBrake(float value) { brake = Mathf.Clamp01(value); }
+    public void SetSteering(float value) { steering = Mathf.Clamp(value, -1f, 1f); }
+    public void SetHandbrake(float value) { handbrake = Mathf.Clamp01(value); }
+    public void SetClutch(float value) { clutchInput = Mathf.Clamp01(value); }
 
     public bool SelectGear(Gear gear)
     {
@@ -174,47 +161,61 @@ public class BusController : MonoBehaviour
             return true;
         }
 
-        float actualSpeed = wheelPhysics != null
-            ? wheelPhysics.SpeedKmh
-            : currentSpeedKmh;
-
-        if (actualSpeed > gearChangeSpeedLimitKmh)
-        {
-            Debug.LogWarning("Stop the bus before changing direction.");
-            return false;
-        }
-
+        float speed = wheelPhysics != null ? wheelPhysics.SpeedKmh : currentSpeedKmh;
         int requestedDirection = gear == Gear.Reverse ? -1 : 1;
+        int currentDirection = currentGear == Gear.Reverse ? -1 :
+                               currentGear == Gear.Neutral ? 0 : 1;
 
-        if (requestedDirection != lastSelectedDirection &&
-            brake < minimumBrakeToChangeDirection)
+        bool changingDirection = currentDirection != 0 &&
+                                 requestedDirection != currentDirection;
+
+        if (changingDirection || currentGear == Gear.Neutral)
         {
-            Debug.LogWarning(
-                "Press and hold the brake before changing driving direction."
-            );
-            return false;
+            if (speed > gearChangeSpeedLimitKmh)
+            {
+                Debug.LogWarning("Stop the bus before changing between forward and reverse.");
+                return false;
+            }
+
+            if (brake < minimumBrakeToChangeDirection)
+            {
+                Debug.LogWarning("Press the brake before selecting forward or reverse.");
+                return false;
+            }
+        }
+        else if (gearboxMode == GearboxMode.Manual)
+        {
+            if (clutchInput < minimumClutchToShift)
+            {
+                Debug.LogWarning("Press and hold the clutch before changing a manual gear.");
+                return false;
+            }
+
+            if (Mathf.Abs((int)gear - (int)currentGear) > 1)
+            {
+                Debug.LogWarning("Manual gearbox: select the next or previous gear.");
+                return false;
+            }
         }
 
         currentGear = gear;
         lastSelectedDirection = requestedDirection;
-
         return true;
     }
 
     public void SetAutomaticGearbox()
     {
         gearboxMode = GearboxMode.Automatic;
+        clutchInput = 0f;
 
-        if (currentGear == Gear.Neutral ||
-            currentGear == Gear.Reverse)
-        {
+        if (currentGear == Gear.Neutral || currentGear == Gear.Reverse)
             SelectGear(Gear.First);
-        }
     }
 
     public void SetManualGearbox()
     {
         gearboxMode = GearboxMode.Manual;
+        clutchInput = 0f;
     }
 
     public void EnableAutopilot()
@@ -229,12 +230,10 @@ public class BusController : MonoBehaviour
         drivingMode = DrivingMode.Manual;
         throttle = 0f;
         steering = 0f;
+        clutchInput = 0f;
     }
 
-    public void TakeManualControl()
-    {
-        DisableAutopilot();
-    }
+    public void TakeManualControl() { DisableAutopilot(); }
 
     public void StopBus()
     {
@@ -242,8 +241,5 @@ public class BusController : MonoBehaviour
         brake = 1f;
     }
 
-    public void ReleaseBrake()
-    {
-        brake = 0f;
-    }
+    public void ReleaseBrake() { brake = 0f; }
 }
