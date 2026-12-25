@@ -12,6 +12,10 @@ public class BusStopController : MonoBehaviour
     [Header("Destinations")]
     public string[] destinations;
 
+    [Header("Bus Connections")]
+    public BusSeatManager seatManager;
+    public Transform busEntrance;
+
     [Header("Spawning")]
     public int maximumPassengers = 15;
     public float spawnInterval = 5f;
@@ -51,6 +55,7 @@ public class BusStopController : MonoBehaviour
             passenger.GetComponent<PassengerAI>();
 
         if (passengerAI != null &&
+            destinations != null &&
             destinations.Length > 0)
         {
             passengerAI.destination =
@@ -62,12 +67,23 @@ public class BusStopController : MonoBehaviour
         waitingPassengers.Add(passenger);
     }
 
-    public void BoardPassengers(
-        Transform busEntrance,
-        int availableSeats)
+    public void BoardPassengers()
     {
-        if (availableSeats <= 0)
+        if (seatManager == null || busEntrance == null)
+        {
+            Debug.LogWarning(
+                "BusSeatManager or bus entrance is missing."
+            );
             return;
+        }
+
+        int availableSeats = seatManager.AvailableSeats;
+
+        if (availableSeats <= 0)
+        {
+            Debug.Log("Bus is full!");
+            return;
+        }
 
         int boarded = 0;
 
@@ -86,13 +102,22 @@ public class BusStopController : MonoBehaviour
             PassengerAI ai =
                 passenger.GetComponent<PassengerAI>();
 
-            if (ai != null)
+            if (ai == null)
+                continue;
+
+            ai.StartBoarding(busEntrance, seatManager);
+
+            if (ai.currentState ==
+                PassengerAI.PassengerState.WalkingToBus)
             {
-                ai.StartBoarding(busEntrance);
                 boarded++;
                 waitingPassengers.RemoveAt(i);
             }
         }
+
+        Debug.Log(
+            boarded + " passengers started boarding."
+        );
     }
 
     void RemoveMissingPassengers()
