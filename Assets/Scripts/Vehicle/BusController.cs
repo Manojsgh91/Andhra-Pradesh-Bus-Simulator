@@ -1,306 +1,250 @@
 
 using UnityEngine;
 
-[RequireComponent(typeof(AudioSource))]
-public class BusEngineController : MonoBehaviour
+public class BusController : MonoBehaviour
 {
+    public enum DrivingMode
+    {
+        Manual,
+        Autopilot
+    }
+
+    public enum GearboxMode
+    {
+        Automatic,
+        Manual
+    }
+
+    public enum Gear
+    {
+        Reverse = -1,
+        Neutral = 0,
+        First = 1,
+        Second = 2,
+        Third = 3,
+        Fourth = 4,
+        Fifth = 5
+    }
+
+    [Header("Driving Modes")]
+    public DrivingMode drivingMode = DrivingMode.Manual;
+    public GearboxMode gearboxMode = GearboxMode.Automatic;
+
     [Header("References")]
     public BusWheelPhysics wheelPhysics;
-    public BusAirBrakeSystem airBrakeSystem;
-    public BusData busData;
-    public AudioSource engineAudio;
-    public BusController busController;
+    public BusEngineController engineController;
 
-    [Header("Engine Settings")]
-    public float maxEngineTorque = 1200f;
-    public float idleRPM = 600f;
-    public float maxRPM = 2200f;
-    public float peakTorqueRPM = 1200f;
-
-    [Header("Engine State")]
-    public bool engineRunning;
-    public bool ignitionOn;
-    public float engineStartDelay = 1.5f;
+    [Header("Driving Controls")]
+    [Range(0f, 1f)] public float throttle;
+    [Range(0f, 1f)] public float brake;
+    [Range(-1f, 1f)] public float steering;
+    [Range(0f, 1f)] public float handbrake;
 
     [Header("Transmission")]
-    public float reverseGearRatio = 3.0f;
-    public float finalDrive = 4.1f;
-    public float drivetrainEfficiency = 0.85f;
-    public float wheelRadius = 0.5f;
+    public Gear currentGear = Gear.First;
 
-    public float[] gearRatios =
-    {
-        0f,
-        3.5f,
-        2.1f,
-        1.4f,
-        1.0f,
-        0.8f
-    };
+    [Header("Gear Safety")]
+    public float gearChangeSpeedLimitKmh = 1f;
+    [Range(0f, 1f)] public float minimumBrakeToChangeDirection = 0.2f;
 
-    [Header("Live Engine Data")]
-    public int currentGear = 1;
-    public float currentRPM;
-    public float speedKmh;
-    public float throttle;
+    [Header("Speed Limits")]
+    public float maximumForwardSpeedKmh = 80f;
+    public float maximumReverseSpeedKmh = 15f;
+    public float currentSpeedKmh;
 
-    private Rigidbody busBody;
+    [Header("Automatic Gearbox")]
+    public float firstGearLimit = 12f;
+    public float secondGearLimit = 25f;
+    public float thirdGearLimit = 40f;
+    public float fourthGearLimit = 60f;
+
+    [Header("Autopilot")]
+    public bool autopilotEnabled;
+
+    private float allowedThrottle;
 
     void Awake()
     {
-        busBody = GetComponent<Rigidbody>();
-
         if (wheelPhysics == null)
             wheelPhysics = GetComponent<BusWheelPhysics>();
 
-        if (airBrakeSystem == null)
-            airBrakeSystem = GetComponent<BusAirBrakeSystem>();
-
-        if (engineAudio == null)
-            engineAudio = GetComponent<AudioSource>();
-
-        if (busController == null)
-            busController = GetComponent<BusController>();
-
-        if (wheelPhysics != null)
-            wheelPhysics.useExternalEngineTorque = true;
-
-        currentRPM = 0f;
-    }
-
-    void Start()
-    {
-        if (busData != null && busData.engineSound != null)
-            engineAudio.clip = busData.engineSound;
-
-        engineAudio.loop = true;
-        engineAudio.playOnAwake = false;
-        engineAudio.Stop();
-
-        if (airBrakeSystem != null)
-            airBrakeSystem.SetEngineRunning(false);
+        if (engineController == null)
+            engineController = GetComponent<BusEngineController>();
     }
 
     void Update()
     {
-        if (busBody == null || wheelPhysics == null)
+        if (wheelPhysics == null)
             return;
 
-        speedKmh = busBody.velocity.magnitude * 3.6f;
+        currentSpeedKmh = wheelPhysics.SpeedKmh;
 
-        SyncGear();
+        drivingMode = autopilotEnabled
+            ? DrivingMode.Autopilot
+            : DrivingMode.Manual;
 
-        if (engineRunning)
+        if (gearboxMode == GearboxMode.Automatic &&
+            currentGear != Gear.Neutral &&
+            currentGear != Gear.Reverse)
         {
-            UpdateEngine();
-            UpdateEngineSound();
+            UpdateAutomaticGearbox();
+        }
+
+        ApplyDrivingControls();
+    }
+
+    void UpdateAutomaticGearbox()
+    {
+        float speed = currentSpeedKmh;
+
+        if (speed < firstGearLimit)
+            currentGear = Gear.First;
+        else if (speed < secondGearLimit)
+            currentGear = Gear.Second;
+        else if (speed < thirdGearLimit)
+            currentGear = Gear.Third;
+        else if (speed < fourthGearLimit)
+            currentGear = Gear.Fourth;
+        else
+            currentGear = Gear.Fifth;
+    }
+
+    void ApplyDrivingControls()
+    {
+        allowedThrottle = throttle;
+
+        if (engineController != null &&
+            !engineController.engineRunning)
+        {
+            allowedThrottle = 0f;
+        }
+
+        float forwardSpeed = wheelPhysics.ForwardSpeedKmh;
+
+        if (currentGear == Gear.Neutral)
+        {
+            allowedThrottle = 0f;
+        }
+        else if (currentGear == Gear.Reverse)
+        {
+            float reverseSpeed = Mathf.Max(0f, -forwardSpeed);
+
+            if (reverseSpeed >= maximumReverseSpeedKmh)
+                allowedThrottle = 0f;
         }
         else
         {
-            currentRPM = 0f;
-            throttle = 0f;
-            wheelPhysics.SetEngineTorque(0f);
-        }
-    }
-
-    void SyncGear()
-    {
-        if (busController != null)
-            currentGear = (int)busController.currentGear;
-    }
-
-    void UpdateEngine()
-    {
-        float ratio;
-
-        if (currentGear == -1)
-        {
-            ratio = reverseGearRatio;
-        }
-        else if (currentGear == 0)
-        {
-            ratio = 0f;
-        }
-        else
-        {
-            int safeGear = Mathf.Clamp(
-                currentGear,
-                0,
-                gearRatios.Length - 1
-            );
-
-            ratio = gearRatios[safeGear];
+            if (forwardSpeed >= maximumForwardSpeedKmh)
+                allowedThrottle = 0f;
         }
 
-        float driverThrottle = wheelPhysics.throttle;
-
-        float targetRPM = idleRPM;
-
-        if (currentGear != 0 && ratio > 0f)
-        {
-            float safeWheelRadius = Mathf.Max(0.1f, wheelRadius);
-
-            float wheelRPM =
-                speedKmh / 3.6f /
-                (2f * Mathf.PI * safeWheelRadius) * 60f;
-
-            targetRPM = wheelRPM * ratio * finalDrive;
-
-            if (speedKmh < 1f)
-            {
-                targetRPM = idleRPM +
-                    driverThrottle * (maxRPM - idleRPM) * 0.25f;
-            }
-        }
-
-        currentRPM = Mathf.Clamp(
-            Mathf.Lerp(
-                currentRPM,
-                targetRPM,
-                Time.deltaTime * 5f
-            ),
-            idleRPM,
-            maxRPM
-        );
-
-        float torqueFactor = Mathf.Clamp01(
-            1f - Mathf.Abs(currentRPM - peakTorqueRPM) / maxRPM
-        );
-
-        float engineTorque =
-            maxEngineTorque *
-            (0.65f + torqueFactor * 0.35f);
-
-        float wheelTorque = currentGear == 0
-            ? 0f
-            : engineTorque * ratio *
-              finalDrive * drivetrainEfficiency;
-
-        wheelPhysics.SetEngineTorque(wheelTorque);
-    }
-
-    void UpdateEngineSound()
-    {
-        if (engineAudio == null)
-            return;
-
-        if (engineAudio.clip != null && !engineAudio.isPlaying)
-            engineAudio.Play();
-
-        float rpmRatio = Mathf.Clamp01(currentRPM / maxRPM);
-
-        engineAudio.pitch = Mathf.Lerp(0.8f, 1.5f, rpmRatio);
-        engineAudio.volume = Mathf.Lerp(0.2f, 0.9f, rpmRatio);
-    }
-
-    public bool StartEngine()
-    {
-        if (engineRunning)
-            return true;
-
-        if (speedKmh > 1f)
-        {
-            Debug.LogWarning(
-                "Cannot start engine while bus is moving."
-            );
-            return false;
-        }
-
-        if (ignitionOn)
-            return false;
-
-        ignitionOn = true;
-
-        if (engineAudio != null && engineAudio.clip != null)
-            engineAudio.PlayOneShot(engineAudio.clip);
-
-        Invoke(nameof(CompleteEngineStart), engineStartDelay);
-
-        return true;
-    }
-
-    void CompleteEngineStart()
-    {
-        if (!ignitionOn)
-            return;
-
-        engineRunning = true;
-        currentRPM = idleRPM;
-
-        if (airBrakeSystem != null)
-            airBrakeSystem.SetEngineRunning(true);
-
-        Debug.Log("Bus engine started. Air compressor active.");
-    }
-
-    public void StopEngine()
-    {
-        ignitionOn = false;
-        engineRunning = false;
-        throttle = 0f;
-        currentRPM = 0f;
-
-        CancelInvoke(nameof(CompleteEngineStart));
-
-        if (wheelPhysics != null)
-            wheelPhysics.SetEngineTorque(0f);
-
-        if (engineAudio != null)
-            engineAudio.Stop();
-
-        if (airBrakeSystem != null)
-            airBrakeSystem.SetEngineRunning(false);
-
-        Debug.Log("Bus engine stopped.");
+        wheelPhysics.SetDriveDirection((int)currentGear);
+        wheelPhysics.SetThrottle(allowedThrottle);
+        wheelPhysics.SetBrake(brake);
+        wheelPhysics.SetSteering(steering);
+        wheelPhysics.SetHandbrake(handbrake);
     }
 
     public void SetThrottle(float value)
     {
-        throttle = engineRunning
-            ? Mathf.Clamp01(value)
-            : 0f;
+        throttle = Mathf.Clamp01(value);
     }
 
-    public void ShiftUp()
+    public void SetBrake(float value)
     {
-        if (busController != null)
+        brake = Mathf.Clamp01(value);
+    }
+
+    public void SetSteering(float value)
+    {
+        steering = Mathf.Clamp(value, -1f, 1f);
+    }
+
+    public void SetHandbrake(float value)
+    {
+        handbrake = Mathf.Clamp01(value);
+    }
+
+    public bool SelectGear(Gear gear)
+    {
+        if (gear == currentGear)
+            return true;
+
+        bool changingDirection =
+            (currentGear == Gear.Reverse && gear > Gear.Neutral) ||
+            (currentGear > Gear.Neutral && gear == Gear.Reverse);
+
+        if (gear == Gear.Neutral)
         {
-            busController.SelectGear(
-                (BusController.Gear)Mathf.Clamp(
-                    currentGear + 1, 0, 5
-                )
+            currentGear = Gear.Neutral;
+            return true;
+        }
+
+        if (currentSpeedKmh > gearChangeSpeedLimitKmh)
+        {
+            Debug.LogWarning(
+                "Stop the bus before changing gear direction."
             );
+            return false;
         }
-        else
-        {
-            currentGear = Mathf.Clamp(currentGear + 1, 0, 5);
-        }
-    }
 
-    public void ShiftDown()
-    {
-        if (busController != null)
+        if (changingDirection && brake < minimumBrakeToChangeDirection)
         {
-            busController.SelectGear(
-                (BusController.Gear)Mathf.Clamp(
-                    currentGear - 1, -1, 5
-                )
+            Debug.LogWarning(
+                "Press the brake pedal before changing between forward and reverse."
             );
+            return false;
         }
-        else
+
+        currentGear = gear;
+        return true;
+    }
+
+    public void SetAutomaticGearbox()
+    {
+        gearboxMode = GearboxMode.Automatic;
+
+        if (currentGear == Gear.Neutral ||
+            currentGear == Gear.Reverse)
         {
-            currentGear = Mathf.Clamp(currentGear - 1, 0, 5);
+            if (currentSpeedKmh <= gearChangeSpeedLimitKmh)
+                SelectGear(Gear.First);
         }
     }
 
-    public void SetNeutral()
+    public void SetManualGearbox()
     {
-        if (busController != null)
-            busController.SelectGear(BusController.Gear.Neutral);
-        else
-            currentGear = 0;
+        gearboxMode = GearboxMode.Manual;
+    }
 
-        if (wheelPhysics != null)
-            wheelPhysics.SetEngineTorque(0f);
+    public void EnableAutopilot()
+    {
+        autopilotEnabled = true;
+        drivingMode = DrivingMode.Autopilot;
+    }
+
+    public void DisableAutopilot()
+    {
+        autopilotEnabled = false;
+        drivingMode = DrivingMode.Manual;
+
+        throttle = 0f;
+        steering = 0f;
+    }
+
+    public void TakeManualControl()
+    {
+        DisableAutopilot();
+    }
+
+    public void StopBus()
+    {
+        throttle = 0f;
+        brake = 1f;
+    }
+
+    public void ReleaseBrake()
+    {
+        brake = 0f;
     }
 }
