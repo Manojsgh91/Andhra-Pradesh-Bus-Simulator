@@ -14,8 +14,7 @@ public class BusLightingController : MonoBehaviour
     public BusAirBrakeSystem airBrakeSystem;
 
     [Header("Headlight Settings")]
-    public HeadlightMode headlightMode =
-        HeadlightMode.Automatic;
+    public HeadlightMode headlightMode = HeadlightMode.Automatic;
 
     public bool isNight;
     public bool manualHeadlightsOn;
@@ -49,6 +48,7 @@ public class BusLightingController : MonoBehaviour
     public bool brakeLightsActive;
     public bool reverseLightsActive;
     public bool indicatorsBlinking;
+    public bool actualParkingLightsOn;
 
     private float blinkTimer;
     private bool blinkState;
@@ -84,20 +84,21 @@ public class BusLightingController : MonoBehaviour
             ? isNight
             : manualHeadlightsOn;
 
+        if (!actualHeadlightsOn)
+            highBeamOn = false;
+
         SetLights(lowBeamLights, actualHeadlightsOn);
 
         SetLights(
             highBeamLights,
             actualHeadlightsOn && highBeamOn
         );
-
-        if (!actualHeadlightsOn)
-            SetLights(highBeamLights, false);
     }
 
     void UpdateBrakeLights()
     {
-        bool normalBraking = busController != null &&
+        bool normalBraking =
+            busController != null &&
             busController.brake > 0.05f;
 
         bool parkingBrakeApplied =
@@ -118,7 +119,8 @@ public class BusLightingController : MonoBehaviour
 
     void UpdateReverseLights()
     {
-        reverseLightsActive = busController != null &&
+        reverseLightsActive =
+            busController != null &&
             busController.currentGear ==
             BusController.Gear.Reverse;
 
@@ -127,10 +129,10 @@ public class BusLightingController : MonoBehaviour
 
     void UpdateParkingLights()
     {
-        bool lightsActive =
+        actualParkingLightsOn =
             parkingLightsOn || actualHeadlightsOn;
 
-        SetLights(parkingLights, lightsActive);
+        SetLights(parkingLights, actualParkingLightsOn);
     }
 
     void UpdateIndicators()
@@ -168,9 +170,11 @@ public class BusLightingController : MonoBehaviour
 
         blinkTimer += Time.deltaTime;
 
-        if (blinkTimer >= Mathf.Max(0.1f, blinkInterval))
+        float safeInterval = Mathf.Max(0.1f, blinkInterval);
+
+        while (blinkTimer >= safeInterval)
         {
-            blinkTimer = 0f;
+            blinkTimer -= safeInterval;
             blinkState = !blinkState;
         }
     }
@@ -191,28 +195,39 @@ public class BusLightingController : MonoBehaviour
     {
         headlightMode = HeadlightMode.Automatic;
         UpdateHeadlights();
+        UpdateParkingLights();
     }
 
     public void SetManualHeadlights()
     {
         headlightMode = HeadlightMode.Manual;
         UpdateHeadlights();
+        UpdateParkingLights();
     }
 
     public void SetNightMode(bool night)
     {
         isNight = night;
         UpdateHeadlights();
+        UpdateParkingLights();
     }
 
     public void ToggleHeadlights()
     {
         manualHeadlightsOn = !manualHeadlightsOn;
-        UpdateHeadlights();
+
+        if (headlightMode == HeadlightMode.Manual)
+        {
+            UpdateHeadlights();
+            UpdateParkingLights();
+        }
     }
 
     public void ToggleHighBeam()
     {
+        if (!actualHeadlightsOn)
+            return;
+
         highBeamOn = !highBeamOn;
         UpdateHeadlights();
     }
@@ -225,9 +240,7 @@ public class BusLightingController : MonoBehaviour
 
     public void ToggleLeftIndicator()
     {
-        if (hazardLightsOn)
-            hazardLightsOn = false;
-
+        hazardLightsOn = false;
         leftIndicatorOn = !leftIndicatorOn;
 
         if (leftIndicatorOn)
@@ -236,9 +249,7 @@ public class BusLightingController : MonoBehaviour
 
     public void ToggleRightIndicator()
     {
-        if (hazardLightsOn)
-            hazardLightsOn = false;
-
+        hazardLightsOn = false;
         rightIndicatorOn = !rightIndicatorOn;
 
         if (rightIndicatorOn)
@@ -248,6 +259,12 @@ public class BusLightingController : MonoBehaviour
     public void ToggleHazardLights()
     {
         hazardLightsOn = !hazardLightsOn;
+
+        if (hazardLightsOn)
+        {
+            leftIndicatorOn = false;
+            rightIndicatorOn = false;
+        }
     }
 
     public void CancelIndicators()
@@ -265,6 +282,20 @@ public class BusLightingController : MonoBehaviour
         rightIndicatorOn = false;
 
         UpdateIndicators();
+    }
+
+    public void TurnOffAllLights()
+    {
+        manualHeadlightsOn = false;
+        highBeamOn = false;
+        parkingLightsOn = false;
+
+        headlightMode = HeadlightMode.Manual;
+
+        CancelIndicators();
+
+        UpdateHeadlights();
+        UpdateParkingLights();
     }
 
     void UpdateAllLights()
