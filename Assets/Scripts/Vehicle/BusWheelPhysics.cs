@@ -22,22 +22,20 @@ public class BusWheelPhysics : MonoBehaviour
     public float maxSteeringAngle = 30f;
 
     [Header("Mobile Controls")]
-    [Range(0f, 1f)]
-    public float throttle;
-
-    [Range(0f, 1f)]
-    public float brake;
-
-    [Range(-1f, 1f)]
-    public float steering;
+    [Range(0f, 1f)] public float throttle;
+    [Range(0f, 1f)] public float brake;
+    [Range(-1f, 1f)] public float steering;
 
     [Header("Transmission")]
     [Tooltip("1 = forward, -1 = reverse, 0 = neutral")]
     public int driveDirection = 1;
 
+    [Header("Engine Torque Input")]
+    public bool useExternalEngineTorque = true;
+    public float suppliedEngineTorque;
+
     [Header("Handbrake")]
-    [Range(0f, 1f)]
-    public float handbrake;
+    [Range(0f, 1f)] public float handbrake;
 
     [Header("Pneumatic Air Brake")]
     public BusAirBrakeSystem airBrakeSystem;
@@ -106,7 +104,6 @@ public class BusWheelPhysics : MonoBehaviour
         );
 
         float allowedThrottle = throttle;
-
         float serviceBrakeDemand = brake;
         float parkingBrakeDemand = handbrake;
 
@@ -117,11 +114,11 @@ public class BusWheelPhysics : MonoBehaviour
             if (handbrake > 0.5f)
                 airBrakeSystem.ApplyParkingBrake();
 
-            if (!airBrakeSystem.airPressureReady)
+            if (!airBrakeSystem.airPressureReady ||
+                airBrakeSystem.emergencyBrakeActive)
+            {
                 allowedThrottle = 0f;
-
-            if (airBrakeSystem.emergencyBrakeActive)
-                allowedThrottle = 0f;
+            }
 
             float pressureFactor = Mathf.Clamp01(
                 airBrakeSystem.AveragePressure /
@@ -140,8 +137,20 @@ public class BusWheelPhysics : MonoBehaviour
             }
         }
 
-        float torque =
-            allowedThrottle * motorTorque * direction;
+        float torque;
+
+        if (useExternalEngineTorque)
+        {
+            torque = suppliedEngineTorque * direction;
+
+            if (allowedThrottle <= 0f)
+                torque = 0f;
+        }
+        else
+        {
+            torque = allowedThrottle *
+                     motorTorque * direction;
+        }
 
         float braking =
             serviceBrakeDemand * brakeTorque;
@@ -204,9 +213,13 @@ public class BusWheelPhysics : MonoBehaviour
         );
 
         wheelModel.SetPositionAndRotation(
-            position,
-            rotation
+            position, rotation
         );
+    }
+
+    public void SetEngineTorque(float value)
+    {
+        suppliedEngineTorque = Mathf.Max(0f, value);
     }
 
     public void SetThrottle(float value)
@@ -233,10 +246,10 @@ public class BusWheelPhysics : MonoBehaviour
     {
         handbrake = Mathf.Clamp01(value);
 
-        if (useAirBrakeSystem && airBrakeSystem != null)
+        if (useAirBrakeSystem && airBrakeSystem != null &&
+            handbrake > 0.5f)
         {
-            if (handbrake > 0.5f)
-                airBrakeSystem.ApplyParkingBrake();
+            airBrakeSystem.ApplyParkingBrake();
         }
     }
 
@@ -248,7 +261,8 @@ public class BusWheelPhysics : MonoBehaviour
             return true;
         }
 
-        bool released = airBrakeSystem.ReleaseParkingBrake();
+        bool released =
+            airBrakeSystem.ReleaseParkingBrake();
 
         if (released)
             handbrake = 0f;
