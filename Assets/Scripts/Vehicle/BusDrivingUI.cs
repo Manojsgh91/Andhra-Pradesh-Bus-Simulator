@@ -5,19 +5,35 @@ public class BusDrivingUI : MonoBehaviour
 {
     [Header("Controllers")]
     public BusController busController;
+    public BusWheelPhysics wheelPhysics;
+    public BusAirBrakeSystem airBrakeSystem;
+    public BusEngineController engineController;
 
     [Header("Pedal Controls")]
     public bool acceleratorPressed;
     public bool brakePressed;
     public bool handbrakePressed;
 
+    [Header("Parking Brake")]
+    public bool parkingBrakeReleased;
+    public string parkingBrakeMessage;
+
     [Header("Transmission")]
     public bool reverseSelected;
 
-    void Start()
+    void Awake()
     {
         if (busController == null)
             busController = GetComponent<BusController>();
+
+        if (wheelPhysics == null)
+            wheelPhysics = GetComponent<BusWheelPhysics>();
+
+        if (airBrakeSystem == null)
+            airBrakeSystem = GetComponent<BusAirBrakeSystem>();
+
+        if (engineController == null)
+            engineController = GetComponent<BusEngineController>();
     }
 
     void Update()
@@ -36,9 +52,42 @@ public class BusDrivingUI : MonoBehaviour
             brakePressed ? 1f : 0f
         );
 
-        busController.SetHandbrake(
-            handbrakePressed ? 1f : 0f
-        );
+        if (handbrakePressed)
+            busController.SetHandbrake(1f);
+        else
+            busController.SetHandbrake(0f);
+
+        UpdateParkingBrakeStatus();
+    }
+
+    void UpdateParkingBrakeStatus()
+    {
+        if (airBrakeSystem == null)
+        {
+            parkingBrakeMessage = "AIR BRAKE SYSTEM NOT CONNECTED";
+            return;
+        }
+
+        if (airBrakeSystem.emergencyBrakeActive)
+        {
+            parkingBrakeMessage = "EMERGENCY BRAKE ACTIVE";
+            parkingBrakeReleased = false;
+        }
+        else if (!airBrakeSystem.airPressureReady)
+        {
+            parkingBrakeMessage = "BUILDING AIR PRESSURE";
+            parkingBrakeReleased = false;
+        }
+        else if (airBrakeSystem.parkingBrakeApplied)
+        {
+            parkingBrakeMessage = "PARKING BRAKE APPLIED";
+            parkingBrakeReleased = false;
+        }
+        else
+        {
+            parkingBrakeMessage = "PARKING BRAKE RELEASED";
+            parkingBrakeReleased = true;
+        }
     }
 
     public void PressAccelerator()
@@ -64,11 +113,62 @@ public class BusDrivingUI : MonoBehaviour
     public void PressHandbrake()
     {
         handbrakePressed = true;
+
+        if (busController != null)
+            busController.SetHandbrake(1f);
     }
 
     public void ReleaseHandbrake()
     {
         handbrakePressed = false;
+
+        if (busController != null)
+            busController.SetHandbrake(0f);
+
+        ReleaseParkingBrake();
+    }
+
+    public bool ReleaseParkingBrake()
+    {
+        if (wheelPhysics == null)
+        {
+            parkingBrakeMessage = "WHEEL PHYSICS NOT CONNECTED";
+            return false;
+        }
+
+        bool released = wheelPhysics.ReleaseParkingBrake();
+
+        if (released)
+        {
+            if (busController != null)
+                busController.SetHandbrake(0f);
+
+            parkingBrakeMessage = "PARKING BRAKE RELEASED";
+            parkingBrakeReleased = true;
+            return true;
+        }
+
+        parkingBrakeMessage =
+            "INSUFFICIENT AIR PRESSURE - BRAKE NOT RELEASED";
+
+        parkingBrakeReleased = false;
+
+        Debug.LogWarning(parkingBrakeMessage);
+        return false;
+    }
+
+    public void ApplyParkingBrake()
+    {
+        handbrakePressed = true;
+
+        if (wheelPhysics != null)
+            wheelPhysics.ApplyParkingBrake();
+
+        if (busController != null)
+            busController.SetHandbrake(1f);
+
+        parkingBrakeReleased = false;
+        parkingBrakeMessage = "PARKING BRAKE APPLIED";
     }
 
     public void SelectReverse()
@@ -77,9 +177,11 @@ public class BusDrivingUI : MonoBehaviour
 
         if (busController.currentSpeedKmh < 1f)
         {
-            busController.SelectGear(
-                BusController.Gear.Reverse
-            );
+            if (busController.SelectGear(
+                BusController.Gear.Reverse))
+            {
+                reverseSelected = true;
+            }
         }
     }
 
@@ -90,6 +192,8 @@ public class BusDrivingUI : MonoBehaviour
         busController.SelectGear(
             BusController.Gear.Neutral
         );
+
+        reverseSelected = false;
     }
 
     public void SelectDrive()
@@ -99,6 +203,8 @@ public class BusDrivingUI : MonoBehaviour
         busController.SelectGear(
             BusController.Gear.First
         );
+
+        reverseSelected = false;
     }
 
     public void SelectAutomatic()
