@@ -8,6 +8,7 @@ public class BusDashboard : MonoBehaviour
     public BusEngineController engineController;
     public BusAirBrakeSystem airBrakeSystem;
     public BusLightingController lightingController;
+    public BusAirBrakeWarning airBrakeWarning;
 
     [Header("Dashboard Readings")]
     public float speedKmh;
@@ -32,18 +33,22 @@ public class BusDashboard : MonoBehaviour
 
     public string airBrakeStatus;
     public string parkingBrakeStatus;
+    public string airWarningMessage;
 
-    [Header("Vehicle Status")]
+    [Header("Engine Status")]
     public bool engineRunning;
     public bool engineWarning;
+    public bool engineStarting;
+    public string engineStatus;
+
+    [Header("Vehicle Lighting")]
     public bool leftIndicatorOn;
     public bool rightIndicatorOn;
-    public bool hazardLightsOn;
     public bool headlightsOn;
     public bool highBeamOn;
-    public bool parkingLightsOn;
     public bool brakeLightsOn;
     public bool reverseLightsOn;
+    public bool hazardLightsOn;
 
     [Header("Driving Status")]
     public string gearDisplay;
@@ -69,6 +74,9 @@ public class BusDashboard : MonoBehaviour
 
         if (lightingController == null)
             lightingController = GetComponent<BusLightingController>();
+
+        if (airBrakeWarning == null)
+            airBrakeWarning = GetComponent<BusAirBrakeWarning>();
     }
 
     void Update()
@@ -77,7 +85,9 @@ public class BusDashboard : MonoBehaviour
         UpdateTachometer();
         UpdateAirPressure();
         UpdateVehicleStatus();
+        UpdateLightingStatus();
         UpdateDrivingStatus();
+        UpdateWarningMessages();
         CheckWarnings();
     }
 
@@ -85,24 +95,28 @@ public class BusDashboard : MonoBehaviour
     {
         if (busController != null)
             speedKmh = busController.currentSpeedKmh;
-        else
-            speedKmh = 0f;
     }
 
     void UpdateTachometer()
     {
-        if (engineController != null)
-        {
-            engineRPM = engineController.currentRPM;
-            engineRunning = engineController.engineRunning;
-        }
-        else
+        if (engineController == null)
         {
             engineRPM = 0f;
             engineRunning = false;
+            engineStarting = false;
+            engineStatus = "ENGINE NOT CONNECTED";
+            return;
         }
 
-        engineRPM = Mathf.Clamp(engineRPM, 0f, maximumRPM);
+        engineRPM = Mathf.Clamp(
+            engineController.currentRPM,
+            0f,
+            Mathf.Max(0f, maximumRPM)
+        );
+
+        engineRunning = engineController.engineRunning;
+        engineStarting = engineController.startingInProgress;
+        engineStatus = engineController.engineStatus;
     }
 
     void UpdateAirPressure()
@@ -143,8 +157,10 @@ public class BusDashboard : MonoBehaviour
         if (airBrakeSystem != null)
         {
             parkingBrakeOn = airBrakeSystem.parkingBrakeApplied;
+
             lowAirPressureWarning =
                 airBrakeSystem.lowPressureWarningActive;
+
             emergencyBrakeWarning =
                 airBrakeSystem.emergencyBrakeActive;
         }
@@ -154,29 +170,31 @@ public class BusDashboard : MonoBehaviour
             lowAirPressureWarning = false;
             emergencyBrakeWarning = false;
         }
+    }
 
-        if (lightingController != null)
-        {
-            leftIndicatorOn = lightingController.leftIndicatorOn;
-            rightIndicatorOn = lightingController.rightIndicatorOn;
-            hazardLightsOn = lightingController.hazardLightsOn;
-            headlightsOn = lightingController.actualHeadlightsOn;
-            highBeamOn = lightingController.highBeamOn;
-            parkingLightsOn = lightingController.parkingLightsOn;
-            brakeLightsOn = lightingController.brakeLightsActive;
-            reverseLightsOn = lightingController.reverseLightsActive;
-        }
-        else
+    void UpdateLightingStatus()
+    {
+        if (lightingController == null)
         {
             leftIndicatorOn = false;
             rightIndicatorOn = false;
-            hazardLightsOn = false;
             headlightsOn = false;
             highBeamOn = false;
-            parkingLightsOn = false;
             brakeLightsOn = false;
             reverseLightsOn = false;
+            hazardLightsOn = false;
+            return;
         }
+
+        leftIndicatorOn = lightingController.leftIndicatorOn;
+        rightIndicatorOn = lightingController.rightIndicatorOn;
+
+        headlightsOn = lightingController.actualHeadlightsOn;
+        highBeamOn = lightingController.highBeamOn;
+        brakeLightsOn = lightingController.brakeLightsActive;
+        reverseLightsOn = lightingController.reverseLightsActive;
+
+        hazardLightsOn = lightingController.hazardsOn;
     }
 
     void UpdateDrivingStatus()
@@ -190,6 +208,7 @@ public class BusDashboard : MonoBehaviour
         }
 
         gearDisplay = GetGearDisplay();
+
         autopilotActive = busController.autopilotEnabled;
 
         automaticGearbox =
@@ -197,14 +216,36 @@ public class BusDashboard : MonoBehaviour
             BusController.GearboxMode.Automatic;
     }
 
+    void UpdateWarningMessages()
+    {
+        if (airBrakeWarning == null)
+        {
+            if (airBrakeSystem == null)
+                airWarningMessage = "AIR SYSTEM NOT CONNECTED";
+            else if (emergencyBrakeWarning)
+                airWarningMessage = "EMERGENCY BRAKE ACTIVE";
+            else if (lowAirPressureWarning)
+                airWarningMessage = "LOW AIR PRESSURE";
+            else
+                airWarningMessage = "AIR PRESSURE NORMAL";
+
+            return;
+        }
+
+        airWarningMessage = airBrakeWarning.warningStatus;
+    }
+
     void CheckWarnings()
     {
-        engineWarning = engineTemperature >= maximumTemperature;
+        engineWarning =
+            engineTemperature >= maximumTemperature;
 
-        fuelLevel = Mathf.Clamp(fuelLevel, 0f, maximumFuel);
+        fuelLevel = Mathf.Clamp(
+            fuelLevel, 0f, Mathf.Max(0f, maximumFuel)
+        );
 
         engineTemperature = Mathf.Clamp(
-            engineTemperature, 0f, maximumTemperature
+            engineTemperature, 0f, Mathf.Max(0f, maximumTemperature)
         );
     }
 
@@ -274,18 +315,21 @@ public class BusDashboard : MonoBehaviour
     public float GetFuelPercentage()
     {
         return maximumFuel > 0f
-            ? fuelLevel / maximumFuel * 100f : 0f;
+            ? fuelLevel / maximumFuel * 100f
+            : 0f;
     }
 
     public float GetAirPressurePercentage()
     {
         return maximumAirPressure > 0f
-            ? airPressure / maximumAirPressure * 100f : 0f;
+            ? airPressure / maximumAirPressure * 100f
+            : 0f;
     }
 
     public float GetRPMPercentage()
     {
         return maximumRPM > 0f
-            ? engineRPM / maximumRPM * 100f : 0f;
+            ? engineRPM / maximumRPM * 100f
+            : 0f;
     }
 }
