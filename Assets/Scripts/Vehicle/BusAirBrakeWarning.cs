@@ -25,6 +25,7 @@ public class BusAirBrakeWarning : MonoBehaviour
     [Header("Live Status")]
     public bool lowPressureWarningActive;
     public bool emergencyWarningActive;
+    public bool warningSystemConnected;
 
     private float warningTimer;
     private AudioClip currentWarning;
@@ -35,17 +36,25 @@ public class BusAirBrakeWarning : MonoBehaviour
             warningAudio = GetComponent<AudioSource>();
 
         if (airBrakeSystem == null)
-            airBrakeSystem =
-                GetComponent<BusAirBrakeSystem>();
+            airBrakeSystem = GetComponent<BusAirBrakeSystem>();
 
-        warningAudio.playOnAwake = false;
-        warningAudio.loop = false;
+        if (warningAudio != null)
+        {
+            warningAudio.playOnAwake = false;
+            warningAudio.loop = false;
+            warningAudio.volume = warningVolume;
+        }
     }
 
     void Update()
     {
-        if (airBrakeSystem == null)
+        warningSystemConnected = airBrakeSystem != null;
+
+        if (!warningSystemConnected)
+        {
+            ResetWarnings();
             return;
+        }
 
         UpdateWarningStatus();
         UpdateWarningLights();
@@ -64,20 +73,29 @@ public class BusAirBrakeWarning : MonoBehaviour
     void UpdateWarningLights()
     {
         if (lowPressureWarningLight != null)
+        {
             lowPressureWarningLight.SetActive(
-                lowPressureWarningActive
+                lowPressureWarningActive ||
+                emergencyWarningActive
             );
+        }
 
         if (emergencyWarningLight != null)
+        {
             emergencyWarningLight.SetActive(
                 emergencyWarningActive
             );
+        }
     }
 
     void UpdateWarningSound()
     {
+        if (warningAudio == null)
+            return;
+
         AudioClip selectedSound = null;
 
+        // Emergency warning always has priority.
         if (emergencyWarningActive)
             selectedSound = emergencyBrakeSound;
         else if (lowPressureWarningActive)
@@ -85,16 +103,15 @@ public class BusAirBrakeWarning : MonoBehaviour
 
         if (selectedSound == null)
         {
-            warningAudio.Stop();
-            currentWarning = null;
-            warningTimer = 0f;
+            StopWarningSound();
             return;
         }
 
         if (selectedSound != currentWarning)
         {
             currentWarning = selectedSound;
-            warningTimer = warningInterval;
+            warningTimer = 0f;
+            warningAudio.Stop();
         }
 
         warningTimer -= Time.deltaTime;
@@ -106,8 +123,34 @@ public class BusAirBrakeWarning : MonoBehaviour
                 warningVolume
             );
 
-            warningTimer = warningInterval;
+            warningTimer = Mathf.Max(
+                0.1f,
+                warningInterval
+            );
         }
+    }
+
+    void StopWarningSound()
+    {
+        if (warningAudio != null)
+            warningAudio.Stop();
+
+        currentWarning = null;
+        warningTimer = 0f;
+    }
+
+    void ResetWarnings()
+    {
+        lowPressureWarningActive = false;
+        emergencyWarningActive = false;
+
+        if (lowPressureWarningLight != null)
+            lowPressureWarningLight.SetActive(false);
+
+        if (emergencyWarningLight != null)
+            emergencyWarningLight.SetActive(false);
+
+        StopWarningSound();
     }
 
     public void SetWarningVolume(float volume)
@@ -115,9 +158,13 @@ public class BusAirBrakeWarning : MonoBehaviour
         warningVolume = Mathf.Clamp01(volume);
     }
 
+    public void SetWarningInterval(float interval)
+    {
+        warningInterval = Mathf.Max(0.1f, interval);
+    }
+
     void OnDisable()
     {
-        if (warningAudio != null)
-            warningAudio.Stop();
+        ResetWarnings();
     }
 }
