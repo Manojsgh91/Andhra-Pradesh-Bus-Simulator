@@ -40,17 +40,13 @@ public class BusWheelPhysics : MonoBehaviour
     [Header("Pneumatic Air Brake")]
     public BusAirBrakeSystem airBrakeSystem;
     public bool useAirBrakeSystem = true;
-    public float minimumDrivePressure = 6.5f;
+    [Min(0.1f)] public float minimumDrivePressure = 6.5f;
 
     private Rigidbody busBody;
 
     public float SpeedKmh
     {
-        get
-        {
-            if (busBody == null) return 0f;
-            return busBody.velocity.magnitude * 3.6f;
-        }
+        get { return busBody == null ? 0f : busBody.velocity.magnitude * 3.6f; }
     }
 
     public float ForwardSpeedKmh
@@ -58,11 +54,7 @@ public class BusWheelPhysics : MonoBehaviour
         get
         {
             if (busBody == null) return 0f;
-
-            return Vector3.Dot(
-                busBody.velocity,
-                transform.forward
-            ) * 3.6f;
+            return Vector3.Dot(busBody.velocity, transform.forward) * 3.6f;
         }
     }
 
@@ -70,10 +62,8 @@ public class BusWheelPhysics : MonoBehaviour
     {
         get
         {
-            if (!useAirBrakeSystem || airBrakeSystem == null)
-                return true;
-
-            return airBrakeSystem.airPressureReady;
+            return !useAirBrakeSystem || airBrakeSystem == null ||
+                   airBrakeSystem.airPressureReady;
         }
     }
 
@@ -91,7 +81,6 @@ public class BusWheelPhysics : MonoBehaviour
     void Awake()
     {
         busBody = GetComponent<Rigidbody>();
-        busBody.mass = 12000f;
 
         if (airBrakeSystem == null)
             airBrakeSystem = GetComponent<BusAirBrakeSystem>();
@@ -99,10 +88,7 @@ public class BusWheelPhysics : MonoBehaviour
 
     void FixedUpdate()
     {
-        float direction = Mathf.Clamp(
-            driveDirection, -1, 1
-        );
-
+        float direction = Mathf.Clamp(driveDirection, -1, 1);
         float allowedThrottle = throttle;
         float serviceBrakeDemand = brake;
         float parkingBrakeDemand = handbrake;
@@ -115,20 +101,18 @@ public class BusWheelPhysics : MonoBehaviour
                 airBrakeSystem.ApplyParkingBrake();
 
             if (!airBrakeSystem.airPressureReady ||
-                airBrakeSystem.emergencyBrakeActive)
+                airBrakeSystem.emergencyBrakeActive ||
+                airBrakeSystem.parkingBrakeApplied)
             {
                 allowedThrottle = 0f;
             }
 
+            float safeMinimumPressure = Mathf.Max(0.1f, minimumDrivePressure);
             float pressureFactor = Mathf.Clamp01(
-                airBrakeSystem.AveragePressure /
-                minimumDrivePressure
-            );
+                airBrakeSystem.AveragePressure / safeMinimumPressure);
 
             serviceBrakeDemand *= pressureFactor;
-
-            parkingBrakeDemand =
-                airBrakeSystem.EffectiveBrakeDemand;
+            parkingBrakeDemand = airBrakeSystem.EffectiveBrakeDemand;
 
             if (airBrakeSystem.emergencyBrakeActive)
             {
@@ -138,55 +122,40 @@ public class BusWheelPhysics : MonoBehaviour
         }
 
         float torque;
-
         if (useExternalEngineTorque)
         {
-            torque = suppliedEngineTorque * direction;
-
-            if (allowedThrottle <= 0f)
-                torque = 0f;
+            torque = allowedThrottle > 0f ? suppliedEngineTorque * direction : 0f;
         }
         else
         {
-            torque = allowedThrottle *
-                     motorTorque * direction;
+            torque = allowedThrottle * motorTorque * direction;
         }
 
-        float braking =
-            serviceBrakeDemand * brakeTorque;
-
-        float parkingBraking =
-            parkingBrakeDemand * brakeTorque;
+        float braking = serviceBrakeDemand * brakeTorque;
+        float parkingBraking = parkingBrakeDemand * brakeTorque;
+        float rearBraking = Mathf.Max(braking, parkingBraking);
 
         if (rearLeft != null)
         {
             rearLeft.motorTorque = torque;
-            rearLeft.brakeTorque = Mathf.Max(
-                braking, parkingBraking
-            );
+            rearLeft.brakeTorque = rearBraking;
         }
 
         if (rearRight != null)
         {
             rearRight.motorTorque = torque;
-            rearRight.brakeTorque = Mathf.Max(
-                braking, parkingBraking
-            );
+            rearRight.brakeTorque = rearBraking;
         }
 
         if (frontLeft != null)
         {
-            frontLeft.steerAngle =
-                steering * maxSteeringAngle;
-
+            frontLeft.steerAngle = steering * maxSteeringAngle;
             frontLeft.brakeTorque = braking;
         }
 
         if (frontRight != null)
         {
-            frontRight.steerAngle =
-                steering * maxSteeringAngle;
-
+            frontRight.steerAngle = steering * maxSteeringAngle;
             frontRight.brakeTorque = braking;
         }
 
@@ -196,61 +165,26 @@ public class BusWheelPhysics : MonoBehaviour
         UpdateWheel(rearRight, rearRightModel);
     }
 
-    void UpdateWheel(
-        WheelCollider collider,
-        Transform wheelModel
-    )
+    void UpdateWheel(WheelCollider collider, Transform wheelModel)
     {
-        if (collider == null || wheelModel == null)
-            return;
+        if (collider == null || wheelModel == null) return;
 
-        Vector3 position;
-        Quaternion rotation;
-
-        collider.GetWorldPose(
-            out position,
-            out rotation
-        );
-
-        wheelModel.SetPositionAndRotation(
-            position, rotation
-        );
+        collider.GetWorldPose(out Vector3 position, out Quaternion rotation);
+        wheelModel.SetPositionAndRotation(position, rotation);
     }
 
-    public void SetEngineTorque(float value)
-    {
-        suppliedEngineTorque = Mathf.Max(0f, value);
-    }
-
-    public void SetThrottle(float value)
-    {
-        throttle = Mathf.Clamp01(value);
-    }
-
-    public void SetBrake(float value)
-    {
-        brake = Mathf.Clamp01(value);
-    }
-
-    public void SetSteering(float value)
-    {
-        steering = Mathf.Clamp(value, -1f, 1f);
-    }
-
-    public void SetDriveDirection(int direction)
-    {
-        driveDirection = Mathf.Clamp(direction, -1, 1);
-    }
+    public void SetEngineTorque(float value) { suppliedEngineTorque = Mathf.Max(0f, value); }
+    public void SetThrottle(float value) { throttle = Mathf.Clamp01(value); }
+    public void SetBrake(float value) { brake = Mathf.Clamp01(value); }
+    public void SetSteering(float value) { steering = Mathf.Clamp(value, -1f, 1f); }
+    public void SetDriveDirection(int direction) { driveDirection = Mathf.Clamp(direction, -1, 1); }
 
     public void SetHandbrake(float value)
     {
         handbrake = Mathf.Clamp01(value);
 
-        if (useAirBrakeSystem && airBrakeSystem != null &&
-            handbrake > 0.5f)
-        {
+        if (useAirBrakeSystem && airBrakeSystem != null && handbrake > 0.5f)
             airBrakeSystem.ApplyParkingBrake();
-        }
     }
 
     public bool ReleaseParkingBrake()
@@ -261,19 +195,14 @@ public class BusWheelPhysics : MonoBehaviour
             return true;
         }
 
-        bool released =
-            airBrakeSystem.ReleaseParkingBrake();
-
-        if (released)
-            handbrake = 0f;
-
+        bool released = airBrakeSystem.ReleaseParkingBrake();
+        if (released) handbrake = 0f;
         return released;
     }
 
     public void ApplyParkingBrake()
     {
         handbrake = 1f;
-
         if (useAirBrakeSystem && airBrakeSystem != null)
             airBrakeSystem.ApplyParkingBrake();
     }
