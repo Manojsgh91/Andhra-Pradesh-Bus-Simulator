@@ -19,13 +19,23 @@ public class BusDashboard : MonoBehaviour
     public float airPressure;
     public float primaryAirPressure;
     public float secondaryAirPressure;
+    public float primaryAirPercentage;
+    public float secondaryAirPercentage;
+
+    [Header("Air Brake Status")]
+    public bool airPressureReady;
+    public bool compressorActive;
+    public bool canReleaseParkingBrake;
+    public bool parkingBrakeOn;
+    public bool lowAirPressureWarning;
+    public bool emergencyBrakeWarning;
+
+    public string airBrakeStatus;
+    public string parkingBrakeStatus;
 
     [Header("Vehicle Status")]
     public bool engineRunning;
     public bool engineWarning;
-    public bool lowAirPressureWarning;
-    public bool emergencyBrakeWarning;
-    public bool parkingBrakeOn;
     public bool leftIndicatorOn;
     public bool rightIndicatorOn;
     public bool headlightsOn;
@@ -73,72 +83,82 @@ public class BusDashboard : MonoBehaviour
             engineRPM = engineController.currentRPM;
             engineRunning = engineController.engineRunning;
         }
+        else
+        {
+            engineRPM = 0f;
+            engineRunning = false;
+        }
 
-        engineRPM = Mathf.Clamp(
-            engineRPM, 0f, maximumRPM
-        );
+        engineRPM = Mathf.Clamp(engineRPM, 0f, maximumRPM);
     }
 
     void UpdateAirPressure()
     {
         if (airBrakeSystem == null)
+        {
+            airPressure = 0f;
+            primaryAirPressure = 0f;
+            secondaryAirPressure = 0f;
+            primaryAirPercentage = 0f;
+            secondaryAirPercentage = 0f;
+            airPressureReady = false;
+            compressorActive = false;
+            canReleaseParkingBrake = false;
             return;
+        }
 
-        primaryAirPressure =
-            airBrakeSystem.primaryPressure;
+        primaryAirPressure = airBrakeSystem.primaryPressure;
+        secondaryAirPressure = airBrakeSystem.secondaryPressure;
+        airPressure = airBrakeSystem.AveragePressure;
 
-        secondaryAirPressure =
-            airBrakeSystem.secondaryPressure;
+        airPressureReady = airBrakeSystem.airPressureReady;
+        compressorActive = airBrakeSystem.compressorActive;
+        canReleaseParkingBrake =
+            airBrakeSystem.canReleaseParkingBrake;
 
-        airPressure =
-            airBrakeSystem.AveragePressure;
+        primaryAirPercentage = GetPrimaryAirPercentage();
+        secondaryAirPercentage = GetSecondaryAirPercentage();
+
+        airBrakeStatus = GetAirPressureStatus();
+        parkingBrakeStatus = GetParkingBrakeStatus();
     }
 
     void UpdateVehicleStatus()
     {
         if (airBrakeSystem != null)
         {
-            parkingBrakeOn =
-                airBrakeSystem.parkingBrakeApplied;
-
+            parkingBrakeOn = airBrakeSystem.parkingBrakeApplied;
             lowAirPressureWarning =
                 airBrakeSystem.lowPressureWarningActive;
-
             emergencyBrakeWarning =
                 airBrakeSystem.emergencyBrakeActive;
+        }
+        else
+        {
+            parkingBrakeOn = false;
+            lowAirPressureWarning = false;
+            emergencyBrakeWarning = false;
         }
 
         if (lightingController != null)
         {
-            leftIndicatorOn =
-                lightingController.leftIndicatorOn;
-
-            rightIndicatorOn =
-                lightingController.rightIndicatorOn;
-
-            headlightsOn =
-                lightingController.manualHeadlightsOn;
+            leftIndicatorOn = lightingController.leftIndicatorOn;
+            rightIndicatorOn = lightingController.rightIndicatorOn;
+            headlightsOn = lightingController.manualHeadlightsOn;
+        }
+        else
+        {
+            leftIndicatorOn = false;
+            rightIndicatorOn = false;
+            headlightsOn = false;
         }
     }
 
     void CheckWarnings()
     {
-        engineWarning =
-            engineTemperature >= maximumTemperature;
+        engineWarning = engineTemperature >= maximumTemperature;
 
-        if (airBrakeSystem != null)
-        {
-            lowAirPressureWarning =
-                airBrakeSystem.lowPressureWarningActive;
-
-            emergencyBrakeWarning =
-                airBrakeSystem.emergencyBrakeActive;
-        }
-
-        fuelLevel = Mathf.Clamp(
-            fuelLevel, 0f, maximumFuel
-        );
-
+        fuelLevel = Mathf.Clamp(fuelLevel, 0f, maximumFuel);
         engineTemperature = Mathf.Clamp(
             engineTemperature, 0f, maximumTemperature
         );
@@ -152,8 +172,28 @@ public class BusDashboard : MonoBehaviour
         return airBrakeSystem.GetPressureStatus();
     }
 
+    public string GetParkingBrakeStatus()
+    {
+        if (airBrakeSystem == null)
+            return "AIR SYSTEM NOT CONNECTED";
+
+        if (airBrakeSystem.emergencyBrakeActive)
+            return "EMERGENCY BRAKE ACTIVE";
+
+        if (!airBrakeSystem.airPressureReady)
+            return "BUILDING AIR PRESSURE";
+
+        if (airBrakeSystem.parkingBrakeApplied)
+            return "PARKING BRAKE APPLIED";
+
+        return "PARKING BRAKE RELEASED";
+    }
+
     public float GetPrimaryAirPercentage()
     {
+        if (maximumAirPressure <= 0f)
+            return 0f;
+
         return Mathf.Clamp01(
             primaryAirPressure / maximumAirPressure
         ) * 100f;
@@ -161,6 +201,9 @@ public class BusDashboard : MonoBehaviour
 
     public float GetSecondaryAirPercentage()
     {
+        if (maximumAirPressure <= 0f)
+            return 0f;
+
         return Mathf.Clamp01(
             secondaryAirPressure / maximumAirPressure
         ) * 100f;
