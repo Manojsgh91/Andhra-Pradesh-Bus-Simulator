@@ -1,6 +1,7 @@
 
 using UnityEngine;
 
+[RequireComponent(typeof(Rigidbody))]
 public class BusWheelPhysics : MonoBehaviour
 {
     [Header("Wheel Colliders")]
@@ -30,42 +31,82 @@ public class BusWheelPhysics : MonoBehaviour
     [Range(-1f, 1f)]
     public float steering;
 
+    [Header("Transmission")]
+    [Tooltip("1 = forward, -1 = reverse, 0 = neutral")]
+    public int driveDirection = 1;
+
+    [Header("Handbrake")]
+    [Range(0f, 1f)]
+    public float handbrake;
+
     private Rigidbody busBody;
+
+    public float SpeedKmh
+    {
+        get
+        {
+            if (busBody == null) return 0f;
+            return busBody.velocity.magnitude * 3.6f;
+        }
+    }
+
+    public float ForwardSpeedKmh
+    {
+        get
+        {
+            if (busBody == null) return 0f;
+            return Vector3.Dot(
+                busBody.velocity,
+                transform.forward
+            ) * 3.6f;
+        }
+    }
 
     void Awake()
     {
         busBody = GetComponent<Rigidbody>();
-
-        if (busBody != null)
-        {
-            busBody.mass = 12000f;
-        }
+        busBody.mass = 12000f;
     }
 
     void FixedUpdate()
     {
-        if (frontLeft == null ||
-            frontRight == null ||
-            rearLeft == null ||
-            rearRight == null)
-            return;
+        float direction = Mathf.Clamp(
+            driveDirection, -1, 1
+        );
 
-        float torque = throttle * motorTorque;
+        float torque = throttle * motorTorque * direction;
         float braking = brake * brakeTorque;
+        float parkingBrake = handbrake * brakeTorque;
 
-        rearLeft.motorTorque = torque;
-        rearRight.motorTorque = torque;
+        if (rearLeft != null)
+        {
+            rearLeft.motorTorque = torque;
+            rearLeft.brakeTorque = Mathf.Max(
+                braking, parkingBrake
+            );
+        }
 
-        frontLeft.steerAngle =
-            steering * maxSteeringAngle;
+        if (rearRight != null)
+        {
+            rearRight.motorTorque = torque;
+            rearRight.brakeTorque = Mathf.Max(
+                braking, parkingBrake
+            );
+        }
 
-        frontRight.steerAngle =
-            steering * maxSteeringAngle;
+        if (frontLeft != null)
+        {
+            frontLeft.steerAngle =
+                steering * maxSteeringAngle;
+            frontLeft.brakeTorque = braking;
+        }
 
-        frontLeft.brakeTorque = braking;
-        frontRight.brakeTorque = braking;
-        rearLeft.brakeTorque = braking;
-        rearRight.brakeTorque = braking;
+        if (frontRight != null)
+        {
+            frontRight.steerAngle =
+                steering * maxSteeringAngle;
+            frontRight.brakeTorque = braking;
+        }
 
         UpdateWheel(frontLeft, frontLeftModel);
         UpdateWheel(frontRight, frontRightModel);
@@ -75,7 +116,8 @@ public class BusWheelPhysics : MonoBehaviour
 
     void UpdateWheel(
         WheelCollider collider,
-        Transform wheelModel)
+        Transform wheelModel
+    )
     {
         if (collider == null || wheelModel == null)
             return;
@@ -107,5 +149,15 @@ public class BusWheelPhysics : MonoBehaviour
     public void SetSteering(float value)
     {
         steering = Mathf.Clamp(value, -1f, 1f);
+    }
+
+    public void SetDriveDirection(int direction)
+    {
+        driveDirection = Mathf.Clamp(direction, -1, 1);
+    }
+
+    public void SetHandbrake(float value)
+    {
+        handbrake = Mathf.Clamp01(value);
     }
 }
