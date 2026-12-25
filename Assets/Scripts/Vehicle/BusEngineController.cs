@@ -6,6 +6,7 @@ public class BusEngineController : MonoBehaviour
 {
     [Header("References")]
     public BusWheelPhysics wheelPhysics;
+    public BusAirBrakeSystem airBrakeSystem;
     public BusData busData;
     public AudioSource engineAudio;
 
@@ -14,6 +15,12 @@ public class BusEngineController : MonoBehaviour
     public float idleRPM = 600f;
     public float maxRPM = 2200f;
     public float peakTorqueRPM = 1200f;
+
+    [Header("Engine State")]
+    public bool engineRunning;
+    public bool ignitionOn;
+    public float engineStartDelay = 1.5f;
+    private float startTimer;
 
     [Header("Transmission")]
     public int currentGear = 1;
@@ -38,30 +45,36 @@ public class BusEngineController : MonoBehaviour
 
     private Rigidbody busBody;
 
-    void Start()
+    void Awake()
     {
         busBody = GetComponent<Rigidbody>();
 
         if (wheelPhysics == null)
             wheelPhysics = GetComponent<BusWheelPhysics>();
 
+        if (airBrakeSystem == null)
+            airBrakeSystem = GetComponent<BusAirBrakeSystem>();
+
         if (engineAudio == null)
             engineAudio = GetComponent<AudioSource>();
 
+        currentRPM = 0f;
+    }
+
+    void Start()
+    {
         if (busData != null &&
             busData.engineSound != null)
         {
             engineAudio.clip = busData.engineSound;
         }
 
-        if (engineAudio != null &&
-            engineAudio.clip != null)
-        {
-            engineAudio.loop = true;
-            engineAudio.Play();
-        }
+        engineAudio.loop = true;
+        engineAudio.playOnAwake = false;
+        engineAudio.Stop();
 
-        currentRPM = idleRPM;
+        if (airBrakeSystem != null)
+            airBrakeSystem.SetEngineRunning(false);
     }
 
     void Update()
@@ -71,15 +84,29 @@ public class BusEngineController : MonoBehaviour
 
         speedKmh = busBody.velocity.magnitude * 3.6f;
 
-        UpdateEngine();
-        UpdateEngineSound();
+        if (engineRunning)
+        {
+            UpdateEngine();
+            UpdateEngineSound();
+        }
+        else
+        {
+            currentRPM = 0f;
+            throttle = 0f;
+            wheelPhysics.SetThrottle(0f);
+            wheelPhysics.motorTorque = 0f;
+        }
     }
 
     void UpdateEngine()
     {
-        float ratio = gearRatios[
-            Mathf.Clamp(currentGear, 0, gearRatios.Length - 1)
-        ];
+        int safeGear = Mathf.Clamp(
+            currentGear,
+            0,
+            gearRatios.Length - 1
+        );
+
+        float ratio = gearRatios[safeGear];
 
         float targetRPM = idleRPM;
 
@@ -100,13 +127,19 @@ public class BusEngineController : MonoBehaviour
         }
 
         currentRPM = Mathf.Clamp(
-            Mathf.Lerp(currentRPM, targetRPM, Time.deltaTime * 5f),
+            Mathf.Lerp(
+                currentRPM,
+                targetRPM,
+                Time.deltaTime * 5f
+            ),
             idleRPM,
             maxRPM
         );
 
         float torqueFactor = Mathf.Clamp01(
-            1f - Mathf.Abs(currentRPM - peakTorqueRPM) / maxRPM
+            1f - Mathf.Abs(
+                currentRPM - peakTorqueRPM
+            ) / maxRPM
         );
 
         float engineTorque =
@@ -128,6 +161,12 @@ public class BusEngineController : MonoBehaviour
     {
         if (engineAudio == null) return;
 
+        if (engineAudio.clip != null &&
+            !engineAudio.isPlaying)
+        {
+            engineAudio.Play();
+        }
+
         engineAudio.pitch = Mathf.Lerp(
             0.8f,
             1.5f,
@@ -141,8 +180,79 @@ public class BusEngineController : MonoBehaviour
         );
     }
 
+    public bool StartEngine()
+    {
+        if (engineRunning)
+            return true;
+
+        if (speedKmh > 1f)
+        {
+            Debug.LogWarning(
+                "Cannot start engine while bus is moving."
+            );
+            return false;
+        }
+
+        if (ignitionOn)
+            return false;
+
+        ignitionOn = true;
+        startTimer = 0f;
+
+        engineAudio.PlayOneShot(
+            engineAudio.clip
+        );
+
+        Invoke(nameof(CompleteEngineStart), engineStartDelay);
+
+        return true;
+    }
+
+    void CompleteEngineStart()
+    {
+        if (!ignitionOn) return;
+
+        engineRunning = true;
+        currentRPM = idleRPM;
+
+        if (airBrakeSystem != null)
+            airBrakeSystem.SetEngineRunning(true);
+
+        Debug.Log("Bus engine started. Air compressor active.");
+    }
+
+    public void StopEngine()
+    {
+        ignitionOn = false;
+        engineRunning = false;
+        throttle = 0f;
+        currentRPM = 0f;
+
+        CancelInvoke(nameof(CompleteEngineStart));
+
+        if (wheelPhysics != null)
+        {
+            wheelPhysics.SetThrottle(0f);
+            wheelPhysics.motorTorque = 0f;
+        }
+
+        if (engineAudio != null)
+            engineAudio.Stop();
+
+        if (airBrakeSystem != null)
+            airBrakeSystem.SetEngineRunning(false);
+
+        Debug.Log("Bus engine stopped.");
+    }
+
     public void SetThrottle(float value)
     {
+        if (!engineRunning)
+        {
+            throttle = 0f;
+            return;
+        }
+
         throttle = Mathf.Clamp01(value);
     }
 
@@ -167,5 +277,7 @@ public class BusEngineController : MonoBehaviour
     public void SetNeutral()
     {
         currentGear = 0;
+        if (wheelPhysics != null)
+            wheelPhysics.SetThrottle(0f);
     }
 }
