@@ -47,18 +47,23 @@ public class BusController : MonoBehaviour
     public float handbrake;
 
     [Header("Transmission")]
-    public Gear currentGear = Gear.Neutral;
-    public float gearChangeSpeed = 5f;
-    public float maximumAutomaticSpeed = 25f;
-    public bool clutchPressed;
+    public Gear currentGear = Gear.First;
 
-    [Header("Speed")]
+    [Header("Speed Limits")]
+    public float maximumForwardSpeedKmh = 80f;
+    public float maximumReverseSpeedKmh = 15f;
     public float currentSpeedKmh;
+
+    [Header("Automatic Gearbox")]
+    public float firstGearLimit = 12f;
+    public float secondGearLimit = 25f;
+    public float thirdGearLimit = 40f;
+    public float fourthGearLimit = 60f;
 
     [Header("Autopilot")]
     public bool autopilotEnabled;
 
-    private float gearChangeTimer;
+    private float allowedThrottle;
 
     void Awake()
     {
@@ -74,52 +79,67 @@ public class BusController : MonoBehaviour
         currentSpeedKmh = wheelPhysics.SpeedKmh;
 
         if (autopilotEnabled)
-        {
             drivingMode = DrivingMode.Autopilot;
-        }
         else
-        {
             drivingMode = DrivingMode.Manual;
-        }
 
         if (gearboxMode == GearboxMode.Automatic)
-        {
             UpdateAutomaticGearbox();
-        }
 
-        UpdateWheelControls();
+        ApplyDrivingControls();
     }
 
     void UpdateAutomaticGearbox()
     {
-        if (currentGear == Gear.Reverse ||
-            currentGear == Gear.Neutral)
+        // Neutral and reverse are selected by the player.
+        if (currentGear == Gear.Neutral ||
+            currentGear == Gear.Reverse)
             return;
 
-        if (currentSpeedKmh < 1f && throttle < 0.05f)
-        {
-            currentGear = Gear.First;
-            return;
-        }
+        float speed = currentSpeedKmh;
 
-        if (currentSpeedKmh < 8f)
+        if (speed < firstGearLimit)
             currentGear = Gear.First;
-        else if (currentSpeedKmh < 15f)
+        else if (speed < secondGearLimit)
             currentGear = Gear.Second;
-        else if (currentSpeedKmh < 22f)
+        else if (speed < thirdGearLimit)
             currentGear = Gear.Third;
-        else if (currentSpeedKmh < 30f)
+        else if (speed < fourthGearLimit)
             currentGear = Gear.Fourth;
         else
             currentGear = Gear.Fifth;
     }
 
-    void UpdateWheelControls()
+    void ApplyDrivingControls()
     {
-        int direction = (int)currentGear;
+        allowedThrottle = throttle;
 
-        wheelPhysics.SetDriveDirection(direction);
-        wheelPhysics.SetThrottle(throttle);
+        float forwardSpeed =
+            wheelPhysics.ForwardSpeedKmh;
+
+        if (currentGear == Gear.Neutral)
+        {
+            allowedThrottle = 0f;
+        }
+        else if (currentGear == Gear.Reverse)
+        {
+            float reverseSpeed =
+                Mathf.Max(0f, -forwardSpeed);
+
+            if (reverseSpeed >= maximumReverseSpeedKmh)
+                allowedThrottle = 0f;
+        }
+        else
+        {
+            if (forwardSpeed >= maximumForwardSpeedKmh)
+                allowedThrottle = 0f;
+        }
+
+        wheelPhysics.SetDriveDirection(
+            (int)currentGear
+        );
+
+        wheelPhysics.SetThrottle(allowedThrottle);
         wheelPhysics.SetBrake(brake);
         wheelPhysics.SetSteering(steering);
         wheelPhysics.SetHandbrake(handbrake);
@@ -145,19 +165,27 @@ public class BusController : MonoBehaviour
         handbrake = Mathf.Clamp01(value);
     }
 
-    public void SelectGear(Gear gear)
+    public bool SelectGear(Gear gear)
     {
-        if (currentSpeedKmh > 1f &&
-            gear != Gear.Neutral &&
-            gear != currentGear)
-            return;
+        if (gear == Gear.Neutral)
+        {
+            currentGear = Gear.Neutral;
+            return true;
+        }
+
+        if (currentSpeedKmh > 1f)
+            return false;
 
         currentGear = gear;
+        return true;
     }
 
     public void SetAutomaticGearbox()
     {
         gearboxMode = GearboxMode.Automatic;
+
+        if (currentGear == Gear.Neutral)
+            currentGear = Gear.First;
     }
 
     public void SetManualGearbox()
@@ -175,6 +203,7 @@ public class BusController : MonoBehaviour
     {
         autopilotEnabled = false;
         drivingMode = DrivingMode.Manual;
+
         throttle = 0f;
         steering = 0f;
     }
@@ -188,5 +217,10 @@ public class BusController : MonoBehaviour
     {
         throttle = 0f;
         brake = 1f;
+    }
+
+    public void ReleaseBrake()
+    {
+        brake = 0f;
     }
 }
