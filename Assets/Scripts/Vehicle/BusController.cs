@@ -3,17 +3,8 @@ using UnityEngine;
 
 public class BusController : MonoBehaviour
 {
-    public enum DrivingMode
-    {
-        Manual,
-        Autopilot
-    }
-
-    public enum GearboxMode
-    {
-        Automatic,
-        Manual
-    }
+    public enum DrivingMode { Manual, Autopilot }
+    public enum GearboxMode { Automatic, Manual }
 
     public enum Gear
     {
@@ -45,7 +36,10 @@ public class BusController : MonoBehaviour
 
     [Header("Gear Safety")]
     public float gearChangeSpeedLimitKmh = 1f;
-    [Range(0f, 1f)] public float minimumBrakeToChangeDirection = 0.2f;
+    [Range(0f, 1f)]
+    public float minimumBrakeToChangeDirection = 0.2f;
+
+    private int lastSelectedDirection = 1;
 
     [Header("Speed Limits")]
     public float maximumForwardSpeedKmh = 80f;
@@ -70,6 +64,9 @@ public class BusController : MonoBehaviour
 
         if (engineController == null)
             engineController = GetComponent<BusEngineController>();
+
+        if (currentGear != Gear.Neutral)
+            lastSelectedDirection = currentGear == Gear.Reverse ? -1 : 1;
     }
 
     void Update()
@@ -107,6 +104,8 @@ public class BusController : MonoBehaviour
             currentGear = Gear.Fourth;
         else
             currentGear = Gear.Fifth;
+
+        lastSelectedDirection = 1;
     }
 
     void ApplyDrivingControls()
@@ -132,10 +131,9 @@ public class BusController : MonoBehaviour
             if (reverseSpeed >= maximumReverseSpeedKmh)
                 allowedThrottle = 0f;
         }
-        else
+        else if (forwardSpeed >= maximumForwardSpeedKmh)
         {
-            if (forwardSpeed >= maximumForwardSpeedKmh)
-                allowedThrottle = 0f;
+            allowedThrottle = 0f;
         }
 
         wheelPhysics.SetDriveDirection((int)currentGear);
@@ -170,33 +168,36 @@ public class BusController : MonoBehaviour
         if (gear == currentGear)
             return true;
 
-        bool changingDirection =
-            (currentGear == Gear.Reverse && gear > Gear.Neutral) ||
-            (currentGear > Gear.Neutral && gear == Gear.Reverse);
-
         if (gear == Gear.Neutral)
         {
             currentGear = Gear.Neutral;
             return true;
         }
 
-        if (currentSpeedKmh > gearChangeSpeedLimitKmh)
+        float actualSpeed = wheelPhysics != null
+            ? wheelPhysics.SpeedKmh
+            : currentSpeedKmh;
+
+        if (actualSpeed > gearChangeSpeedLimitKmh)
         {
-            Debug.LogWarning(
-                "Stop the bus before changing gear direction."
-            );
+            Debug.LogWarning("Stop the bus before changing direction.");
             return false;
         }
 
-        if (changingDirection && brake < minimumBrakeToChangeDirection)
+        int requestedDirection = gear == Gear.Reverse ? -1 : 1;
+
+        if (requestedDirection != lastSelectedDirection &&
+            brake < minimumBrakeToChangeDirection)
         {
             Debug.LogWarning(
-                "Press the brake pedal before changing between forward and reverse."
+                "Press and hold the brake before changing driving direction."
             );
             return false;
         }
 
         currentGear = gear;
+        lastSelectedDirection = requestedDirection;
+
         return true;
     }
 
@@ -207,8 +208,7 @@ public class BusController : MonoBehaviour
         if (currentGear == Gear.Neutral ||
             currentGear == Gear.Reverse)
         {
-            if (currentSpeedKmh <= gearChangeSpeedLimitKmh)
-                SelectGear(Gear.First);
+            SelectGear(Gear.First);
         }
     }
 
@@ -227,7 +227,6 @@ public class BusController : MonoBehaviour
     {
         autopilotEnabled = false;
         drivingMode = DrivingMode.Manual;
-
         throttle = 0f;
         steering = 0f;
     }
