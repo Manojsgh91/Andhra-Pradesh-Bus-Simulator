@@ -38,7 +38,17 @@ public class BusDashboard : MonoBehaviour
     public bool engineWarning;
     public bool leftIndicatorOn;
     public bool rightIndicatorOn;
+    public bool hazardLightsOn;
     public bool headlightsOn;
+    public bool highBeamOn;
+    public bool parkingLightsOn;
+    public bool brakeLightsOn;
+    public bool reverseLightsOn;
+
+    [Header("Driving Status")]
+    public string gearDisplay;
+    public bool autopilotActive;
+    public bool automaticGearbox;
 
     [Header("Gauge Settings")]
     public float maximumRPM = 2500f;
@@ -67,6 +77,7 @@ public class BusDashboard : MonoBehaviour
         UpdateTachometer();
         UpdateAirPressure();
         UpdateVehicleStatus();
+        UpdateDrivingStatus();
         CheckWarnings();
     }
 
@@ -74,6 +85,8 @@ public class BusDashboard : MonoBehaviour
     {
         if (busController != null)
             speedKmh = busController.currentSpeedKmh;
+        else
+            speedKmh = 0f;
     }
 
     void UpdateTachometer()
@@ -104,6 +117,8 @@ public class BusDashboard : MonoBehaviour
             airPressureReady = false;
             compressorActive = false;
             canReleaseParkingBrake = false;
+            airBrakeStatus = "AIR SYSTEM NOT CONNECTED";
+            parkingBrakeStatus = "AIR SYSTEM NOT CONNECTED";
             return;
         }
 
@@ -144,14 +159,42 @@ public class BusDashboard : MonoBehaviour
         {
             leftIndicatorOn = lightingController.leftIndicatorOn;
             rightIndicatorOn = lightingController.rightIndicatorOn;
-            headlightsOn = lightingController.manualHeadlightsOn;
+            hazardLightsOn = lightingController.hazardLightsOn;
+            headlightsOn = lightingController.actualHeadlightsOn;
+            highBeamOn = lightingController.highBeamOn;
+            parkingLightsOn = lightingController.parkingLightsOn;
+            brakeLightsOn = lightingController.brakeLightsActive;
+            reverseLightsOn = lightingController.reverseLightsActive;
         }
         else
         {
             leftIndicatorOn = false;
             rightIndicatorOn = false;
+            hazardLightsOn = false;
             headlightsOn = false;
+            highBeamOn = false;
+            parkingLightsOn = false;
+            brakeLightsOn = false;
+            reverseLightsOn = false;
         }
+    }
+
+    void UpdateDrivingStatus()
+    {
+        if (busController == null)
+        {
+            gearDisplay = "N";
+            autopilotActive = false;
+            automaticGearbox = false;
+            return;
+        }
+
+        gearDisplay = GetGearDisplay();
+        autopilotActive = busController.autopilotEnabled;
+
+        automaticGearbox =
+            busController.gearboxMode ==
+            BusController.GearboxMode.Automatic;
     }
 
     void CheckWarnings()
@@ -159,6 +202,7 @@ public class BusDashboard : MonoBehaviour
         engineWarning = engineTemperature >= maximumTemperature;
 
         fuelLevel = Mathf.Clamp(fuelLevel, 0f, maximumFuel);
+
         engineTemperature = Mathf.Clamp(
             engineTemperature, 0f, maximumTemperature
         );
