@@ -1,4 +1,4 @@
-name: Godot Android Final 3D Camera Smoke Test
+name: Godot Android Final Touch Layout Beta
 
 on:
   workflow_dispatch:
