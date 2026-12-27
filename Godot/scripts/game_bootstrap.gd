@@ -849,8 +849,11 @@ func _create_bus() -> void:
 	bus.add_child(bus_visual)
 	# Lower coach body and an open, framed upper cabin so cockpit camera has a clear view.
 	var main_body := _add_box(bus_visual, Vector3(0, 0.88, 0), Vector3(2.35, 1.55, 7.0), bus_livery_colors[bus_livery_index])
-	main_body.material_override.roughness = 0.38
-	main_body.material_override.metallic = 0.12
+	var coach_paint := StandardMaterial3D.new()
+	coach_paint.albedo_color = bus_livery_colors[bus_livery_index]
+	coach_paint.roughness = 0.38
+	coach_paint.metallic = 0.12
+	main_body.material_override = coach_paint
 	_add_box(bus_visual, Vector3(0, 2.72, 0), Vector3(2.35, 0.18, 7.0), Color(0.86, 0.82, 0.72))
 	for side: float in [-1.0, 1.0]:
 		for pillar_z: float in [-3.0, -1.45, 0.0, 1.45, 3.0]:
