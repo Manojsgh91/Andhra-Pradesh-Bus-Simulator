@@ -910,8 +910,15 @@ func _create_bus() -> void:
 		bus_livery_parts.append(_add_box(bus_visual, Vector3(side * 1.205, 1.22, 0.0), Vector3(0.055, 0.48, 6.85), bus_livery_colors[bus_livery_index]))
 	bus_livery_parts.append(_add_box(bus_visual, Vector3(0, 1.82, -3.57), Vector3(1.65, 0.12, 0.055), bus_livery_colors[bus_livery_index]))
 	_apply_bus_livery()
-	_add_box(bus_visual, Vector3(0, 2.35, -3.02), Vector3(2.02, 0.82, 0.07), Color(0.055, 0.12, 0.17))
-	_add_box(bus_visual, Vector3(0, 2.38, 3.02), Vector3(2.02, 0.72, 0.07), Color(0.055, 0.12, 0.17))
+	var front_windscreen := _add_box(bus_visual, Vector3(0, 2.35, -3.02), Vector3(2.02, 0.82, 0.07), Color(0.20, 0.43, 0.54, 0.32))
+	var front_glass_material := StandardMaterial3D.new()
+	front_glass_material.albedo_color = Color(0.20, 0.43, 0.54, 0.32)
+	front_glass_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	front_glass_material.metallic = 0.22
+	front_glass_material.roughness = 0.1
+	front_windscreen.material_override = front_glass_material
+	var rear_windscreen := _add_box(bus_visual, Vector3(0, 2.38, 3.02), Vector3(2.02, 0.72, 0.07), Color(0.20, 0.43, 0.54, 0.32))
+	rear_windscreen.material_override = front_glass_material
 	for side: float in [-1.0, 1.0]:
 		_add_box(bus_visual, Vector3(side * 1.205, 1.65, 0.0), Vector3(0.045, 0.045, 6.6), Color(0.94, 0.88, 0.72))
 	_add_box(bus_visual, Vector3(0, 2.76, 0), Vector3(0.72, 0.08, 1.1), Color(0.72, 0.12, 0.08))
