@@ -20,6 +20,16 @@ The first prototype is generated at runtime by `Assets/Scripts/Prototype/Prototy
 ## Existing systems
 The original vehicle, engine, air-brake, mobile UI, audio, lighting, passenger, route and traffic scripts are retained under `Assets/Scripts`. The runtime prototype is deliberately isolated so it does not overwrite those systems.
 
+
+## Prototype gameplay controls
+- Hold **W / Up** or touch **ACCELERATE** to move.
+- Hold **A / Left** and **D / Right** or touch steering controls.
+- Hold **S / Down** or touch **BRAKE** to slow down.
+- Press **H** or tap **LIGHTS** for headlights.
+- Stop near a marked bus stop and press **E** or tap **BOARD PASSENGERS**.
+- Boarding adds passengers and Rs. 25 per passenger to the prototype fare counter. This is a simple gameplay placeholder, not a real fare economy.
+- Three route stop markers are laid out along the test road.
+
 ## Important status
 This is an early playable foundation using Unity primitives, not a finished commercial simulator. It has not yet been opened or tested in the Unity Editor or built as an APK in this environment. Production bus models, animations, detailed Andhra Pradesh maps, traffic behaviours, passenger gameplay, career progression, optimisation, QA, store assets and release compliance remain future work.
 
