@@ -41,6 +41,8 @@ var headlight_left: SpotLight3D
 var headlight_right: SpotLight3D
 var brake_lamps: Array[MeshInstance3D] = []
 var indicator_lamps: Array[MeshInstance3D] = []
+var steering_wheel_visual: MeshInstance3D
+var stop_passenger_groups: Array = []
 var world_environment: Environment
 var sun_light: DirectionalLight3D
 var day_cycle_time := 0.0
@@ -55,6 +57,7 @@ func _ready() -> void:
 	_create_settlement()
 	_create_bus()
 	_create_bus_stops()
+	_create_waiting_passengers()
 	_create_traffic()
 	_create_camera()
 	_create_mobile_ui()
@@ -87,7 +90,13 @@ func _physics_process(delta: float) -> void:
 	var steer_input := float(right) - float(left)
 	steering = move_toward(steering, steer_input, 2.8 * delta)
 	if absf(speed) > 0.15:
-		bus.rotation.y -= steering * STEERING_RATE * delta * clampf(speed / MAX_SPEED, 0.18, 1.0)
+		var steering_speed_factor := clampf(absf(speed) / MAX_SPEED, 0.18, 1.0)
+		var direction_sign := -1.0 if speed < 0.0 else 1.0
+		bus.rotation.y -= steering * STEERING_RATE * delta * steering_speed_factor * direction_sign
+	if bus_visual:
+		bus_visual.rotation.z = lerpf(bus_visual.rotation.z, -steering * 0.045 * clampf(absf(speed) / 8.0, 0.0, 1.0), 1.0 - exp(-5.0 * delta))
+	if steering_wheel_visual:
+		steering_wheel_visual.rotation.z = -steering * 0.62
 
 	var forward := -bus.global_transform.basis.z
 	bus.velocity.x = forward.x * speed
@@ -281,6 +290,9 @@ func _on_stop_body_exited(body: Node3D) -> void:
 
 func _board_passengers() -> void:
 	stop_served = true
+	if current_stop_index < stop_passenger_groups.size():
+		for passenger in stop_passenger_groups[current_stop_index]:
+			passenger.visible = false
 	var boarded := randi_range(3, 12)
 	passenger_count += boarded
 	fare_earned += boarded * 25
@@ -288,6 +300,50 @@ func _board_passengers() -> void:
 	if current_stop_index >= stop_names.size():
 		current_stop_index = 0
 	_update_hud()
+
+
+func _create_waiting_passengers() -> void:
+	var positions := [-130.0, -350.0, -570.0, -790.0]
+	var shirt_colors: Array[Color] = [Color(0.12, 0.35, 0.72), Color(0.72, 0.18, 0.12), Color(0.12, 0.48, 0.28), Color(0.72, 0.55, 0.12)]
+	for stop_index in range(positions.size()):
+		var group: Array[Node3D] = []
+		for person_index in range(4):
+			var person := Node3D.new()
+			person.name = "WaitingPassenger_%d_%d" % [stop_index, person_index]
+			person.position = Vector3(8.2 + float(person_index % 2) * 1.0, 0.0, positions[stop_index] + float(person_index / 2) * 1.25 - 0.6)
+			add_child(person)
+			var body := MeshInstance3D.new()
+			var body_mesh := CapsuleMesh.new()
+			body_mesh.radius = 0.23
+			body_mesh.height = 1.05
+			body.mesh = body_mesh
+			body.position.y = 0.88
+			var body_material := StandardMaterial3D.new()
+			body_material.albedo_color = shirt_colors[(stop_index + person_index) % shirt_colors.size()]
+			body.material_override = body_material
+			person.add_child(body)
+			var head := MeshInstance3D.new()
+			var head_mesh := SphereMesh.new()
+			head_mesh.radius = 0.19
+			head_mesh.height = 0.38
+			head.mesh = head_mesh
+			head.position.y = 1.58
+			var skin := StandardMaterial3D.new()
+			skin.albedo_color = Color(0.62, 0.40, 0.27)
+			head.material_override = skin
+			person.add_child(head)
+			for leg_side: float in [-1.0, 1.0]:
+				var leg := MeshInstance3D.new()
+				var leg_mesh := BoxMesh.new()
+				leg_mesh.size = Vector3(0.14, 0.55, 0.18)
+				leg.mesh = leg_mesh
+				leg.position = Vector3(leg_side * 0.12, 0.28, 0.0)
+				var trouser := StandardMaterial3D.new()
+				trouser.albedo_color = Color(0.12, 0.14, 0.18)
+				leg.material_override = trouser
+				person.add_child(leg)
+			group.append(person)
+		stop_passenger_groups.append(group)
 
 
 func _create_bus() -> void:
@@ -326,6 +382,7 @@ func _create_bus() -> void:
 	steering_mesh.bottom_radius = 0.31
 	steering_mesh.height = 0.07
 	steering_wheel.mesh = steering_mesh
+	steering_wheel_visual = steering_wheel
 	steering_wheel.rotation.x = PI * 0.5
 	steering_wheel.position = Vector3(0.58, 1.92, -2.34)
 	var steering_material := StandardMaterial3D.new()
