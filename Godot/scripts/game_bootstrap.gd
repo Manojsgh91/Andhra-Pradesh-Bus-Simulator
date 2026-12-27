@@ -92,6 +92,7 @@ func _create_environment() -> void:
 
 func _create_road() -> void:
 	_add_box(self, Vector3(0, -0.55, -ROAD_LENGTH * 0.5), Vector3(100, 1, ROAD_LENGTH), Color(0.28, 0.43, 0.22))
+	_add_static_box(self, Vector3(0, -0.55, -ROAD_LENGTH * 0.5), Vector3(100, 1, ROAD_LENGTH))
 	_add_box(self, Vector3(0, -0.03, -ROAD_LENGTH * 0.5), Vector3(ROAD_WIDTH, 0.12, ROAD_LENGTH), Color(0.12, 0.13, 0.14))
 	_add_box(self, Vector3(-ROAD_WIDTH * 0.5 + 0.18, 0.045, -ROAD_LENGTH * 0.5), Vector3(0.12, 0.025, ROAD_LENGTH), Color(0.92, 0.88, 0.72))
 	_add_box(self, Vector3(ROAD_WIDTH * 0.5 - 0.18, 0.045, -ROAD_LENGTH * 0.5), Vector3(0.12, 0.025, ROAD_LENGTH), Color(0.92, 0.88, 0.72))
