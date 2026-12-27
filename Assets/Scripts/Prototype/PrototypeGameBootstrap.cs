@@ -146,15 +146,12 @@ public class PrototypeGameBootstrap : MonoBehaviour
 
     private void Update()
     {
-        throttle = 0;
-        brake = 0;
-        steer = 0;
-
-        if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) throttle = 1;
-        if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) brake = 1;
-        if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) steer = -1;
-        if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) steer = 1;
-        if (Input.GetKeyDown(KeyCode.H)) headlights = !headlights;
+        throttle = (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) || PointerHeld(GetButtonRect("ACCELERATE"))) ? 1f : 0f;
+        brake = (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) || PointerHeld(GetButtonRect("BRAKE"))) ? 1f : 0f;
+        steer = 0f;
+        if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) || PointerHeld(GetButtonRect("LEFT"))) steer = -1f;
+        if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) || PointerHeld(GetButtonRect("RIGHT"))) steer = 1f;
+        if (Input.GetKeyDown(KeyCode.H)) SetHeadlights(!headlights);
 
         speedKmh = busBody.velocity.magnitude * 3.6f;
         Vector3 targetPosition = bus.position + bus.forward * -10.5f + Vector3.up * 5.2f;
@@ -181,6 +178,37 @@ public class PrototypeGameBootstrap : MonoBehaviour
         busBody.velocity = bus.transform.TransformDirection(localVelocity);
     }
 
+
+    private Rect GetButtonRect(string label)
+    {
+        float w = Mathf.Clamp(Screen.width * 0.17f, 105, 175);
+        float h = Mathf.Clamp(Screen.height * 0.12f, 58, 95);
+        if (label == "LEFT") return new Rect(18, Screen.height - h - 20, w, h);
+        if (label == "RIGHT") return new Rect(28 + w, Screen.height - h - 20, w, h);
+        if (label == "ACCELERATE") return new Rect(Screen.width - w - 18, Screen.height - h - 20, w, h);
+        return new Rect(Screen.width - w - 18, Screen.height - (h * 2) - 30, w, h);
+    }
+
+    private bool PointerHeld(Rect guiRect)
+    {
+        Vector2 mouse = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
+        if (Input.GetMouseButton(0) && guiRect.Contains(mouse)) return true;
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            Touch touch = Input.GetTouch(i);
+            Vector2 point = new Vector2(touch.position.x, Screen.height - touch.position.y);
+            if (touch.phase != TouchPhase.Ended && touch.phase != TouchPhase.Canceled && guiRect.Contains(point)) return true;
+        }
+        return false;
+    }
+
+    private void SetHeadlights(bool enabled)
+    {
+        headlights = enabled;
+        foreach (Light lamp in busHeadlights)
+            if (lamp != null) lamp.intensity = headlights ? 2.2f : 0f;
+    }
+
     private void OnGUI()
     {
         if (hudStyle == null)
@@ -193,14 +221,11 @@ public class PrototypeGameBootstrap : MonoBehaviour
 
         float w = Mathf.Clamp(Screen.width * 0.17f, 105, 175);
         float h = Mathf.Clamp(Screen.height * 0.12f, 58, 95);
-        if (GUI.RepeatButton(new Rect(18, Screen.height - h - 20, w, h), "LEFT", buttonStyle)) steer = -1;
-        if (GUI.RepeatButton(new Rect(28 + w, Screen.height - h - 20, w, h), "RIGHT", buttonStyle)) steer = 1;
-        if (GUI.RepeatButton(new Rect(Screen.width - w - 18, Screen.height - h - 20, w, h), "ACCELERATE", buttonStyle)) throttle = 1;
-        if (GUI.RepeatButton(new Rect(Screen.width - w - 18, Screen.height - (h * 2) - 30, w, h), "BRAKE", buttonStyle)) brake = 1;
+        GUI.Box(GetButtonRect("LEFT"), "LEFT", buttonStyle);
+        GUI.Box(GetButtonRect("RIGHT"), "RIGHT", buttonStyle);
+        GUI.Box(GetButtonRect("ACCELERATE"), "ACCELERATE", buttonStyle);
+        GUI.Box(GetButtonRect("BRAKE"), "BRAKE", buttonStyle);
         if (GUI.Button(new Rect(Screen.width - w - 18, 18, w, 48), headlights ? "LIGHTS ON" : "LIGHTS", buttonStyle))
-        {
-            headlights = !headlights;
-            RenderSettings.ambientIntensity = headlights ? 1.35f : 1f;
-        }
+            SetHeadlights(!headlights);
     }
 }
