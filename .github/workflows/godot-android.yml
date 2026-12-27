@@ -1,4 +1,4 @@
-name: Godot Android Prototype
+name: Godot Android Beta Build
 
 on:
   workflow_dispatch:
