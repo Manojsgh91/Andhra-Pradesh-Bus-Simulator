@@ -25,6 +25,11 @@ var fare_earned := 0
 var stop_zone := false
 var stop_served := false
 var current_stop_index := 0
+var traffic_vehicles: Array[Node3D] = []
+var traffic_speeds: Array[float] = []
+var headlights_on := false
+var headlight_left: SpotLight3D
+var headlight_right: SpotLight3D
 var stop_names := ["VIJAYAWADA", "GUNTUR", "TENALI", "ONGOLE"]
 
 
@@ -35,6 +40,7 @@ func _ready() -> void:
 	_create_roadside()
 	_create_bus()
 	_create_bus_stops()
+	_create_traffic()
 	_create_camera()
 	_create_mobile_ui()
 
@@ -72,6 +78,7 @@ func _physics_process(delta: float) -> void:
 	distance_travelled += absf(speed) * delta
 	if stop_zone and not stop_served and speed < 0.8:
 		_board_passengers()
+	_update_traffic(delta)
 	_update_camera(delta)
 	_update_hud()
 
@@ -245,6 +252,61 @@ func _create_bus() -> void:
 			wheel.material_override = wheel_mat
 			bus_visual.add_child(wheel)
 
+	headlight_left = _make_headlight(Vector3(-0.72, 1.65, -3.4))
+	headlight_right = _make_headlight(Vector3(0.72, 1.65, -3.4))
+
+
+func _make_headlight(local_position: Vector3) -> SpotLight3D:
+	var light := SpotLight3D.new()
+	light.position = local_position
+	light.rotation.x = deg_to_rad(-5.0)
+	light.spot_range = 34.0
+	light.spot_angle = 34.0
+	light.light_energy = 2.0
+	light.visible = false
+	bus_visual.add_child(light)
+	return light
+
+
+func _create_traffic() -> void:
+	var colors := [Color(0.12, 0.35, 0.72), Color(0.78, 0.68, 0.12), Color(0.16, 0.48, 0.28), Color(0.62, 0.18, 0.12)]
+	for i in range(4):
+		var vehicle := Node3D.new()
+		vehicle.name = "TrafficVehicle_%d" % i
+		vehicle.position = Vector3(-3.1 if i % 2 == 0 else 3.1, 0.0, -65.0 - float(i) * 85.0)
+		add_child(vehicle)
+		_add_box(vehicle, Vector3(0, 0.75, 0), Vector3(1.8, 1.35, 3.8), colors[i])
+		_add_box(vehicle, Vector3(0, 1.35, -0.25), Vector3(1.55, 0.75, 1.8), Color(0.12, 0.2, 0.25))
+		for side in [-1.0, 1.0]:
+			for z in [-1.25, 1.25]:
+				var wheel := MeshInstance3D.new()
+				var wheel_mesh := CylinderMesh.new()
+				wheel_mesh.top_radius = 0.28
+				wheel_mesh.bottom_radius = 0.28
+				wheel_mesh.height = 0.18
+				wheel.mesh = wheel_mesh
+				wheel.rotation.z = PI * 0.5
+				wheel.position = Vector3(side * 0.92, 0.35, z)
+				vehicle.add_child(wheel)
+		traffic_vehicles.append(vehicle)
+		traffic_speeds.append(10.0 + float(i % 3) * 2.0)
+
+
+func _update_traffic(delta: float) -> void:
+	for i in range(traffic_vehicles.size()):
+		var vehicle := traffic_vehicles[i]
+		vehicle.position.z -= traffic_speeds[i] * delta
+		if vehicle.position.z < bus.position.z - 45.0:
+			vehicle.position.z = bus.position.z - 260.0 - float(i) * 18.0
+
+
+func _toggle_headlights() -> void:
+	headlights_on = not headlights_on
+	if headlight_left:
+		headlight_left.visible = headlights_on
+	if headlight_right:
+		headlight_right.visible = headlights_on
+
 
 func _create_camera() -> void:
 	camera = Camera3D.new()
@@ -301,6 +363,10 @@ func _create_mobile_ui() -> void:
 	row.add_child(accel_button)
 	accel_button.button_down.connect(func(): accel_pressed = true)
 	accel_button.button_up.connect(func(): accel_pressed = false)
+
+	var light_button := _make_button("LIGHTS", 100, 76)
+	row.add_child(light_button)
+	light_button.pressed.connect(_toggle_headlights)
 
 	var hud := VBoxContainer.new()
 	hud.position = Vector2(22, 18)
