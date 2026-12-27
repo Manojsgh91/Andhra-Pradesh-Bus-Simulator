@@ -300,13 +300,6 @@ public class PrototypeGameBootstrap : MonoBehaviour
         return false;
     }
 
-    private void SetHeadlights(bool enabled)
-    {
-        headlights = enabled;
-        foreach (Light lamp in lamps)
-            if (lamp != null) lamp.intensity = headlights ? 2.2f : 0f;
-    }
-
     private void OnGUI()
     {
         if (hudStyle == null)
