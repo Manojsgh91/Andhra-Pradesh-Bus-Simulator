@@ -819,7 +819,7 @@ func _on_stop_body_entered(body: Node3D) -> void:
 
 
 func _announce_upcoming_stop() -> void:
-	var town := stop_names[current_stop_index]
+	var town: String = str(stop_names[current_stop_index])
 	var announcements := [
 		"ప్రకటన: తదుపరి స్టాప్ %s. దిగే ప్రయాణికులు సిద్ధంగా ఉండండి." % town,
 		"Announcement: We are arriving at %s bus stop. Please prepare to alight." % town,
@@ -871,7 +871,7 @@ func _update_passenger_animations(delta: float) -> void:
 
 
 func _show_boarding_conversation(boarded: int) -> void:
-	var destination := stop_names[(current_stop_index + 1) % stop_names.size()]
+	var destination: String = str(stop_names[(current_stop_index + 1) % stop_names.size()])
 	var lines := [
 		"ప్రయాణికుడు: అన్నా, %s బస్సు వెళ్తుందా?\nకండక్టర్: అవును, ఎక్కండి. టికెట్ ₹25." % destination,
 		"Passenger: Does this bus stop at %s?\nConductor: Yes, please board. Fare is ₹25." % destination,
