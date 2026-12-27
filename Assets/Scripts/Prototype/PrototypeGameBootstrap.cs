@@ -246,25 +246,33 @@ public class PrototypeGameBootstrap : MonoBehaviour
     private void FixedUpdate()
     {
         if (busBody == null) return;
-        if (throttle > 0) busBody.AddForce(bus.forward * (throttle * 26000f), ForceMode.Force);
+        float forwardSpeed = Vector3.Dot(busBody.velocity, bus.forward);
+        if (throttle > 0 && forwardSpeed < 27f)
+            busBody.AddForce(bus.forward * (throttle * 18000f), ForceMode.Force);
         if (brake > 0)
         {
-            busBody.velocity = Vector3.Lerp(busBody.velocity, Vector3.zero, brake * Time.fixedDeltaTime * 2.8f);
+            Vector3 velocity = busBody.velocity;
+            Vector3 forwardVelocity = bus.forward * Vector3.Dot(velocity, bus.forward);
+            Vector3 lateralVelocity = velocity - forwardVelocity;
+            forwardVelocity = Vector3.MoveTowards(forwardVelocity, Vector3.zero, 12f * brake * Time.fixedDeltaTime);
+            busBody.velocity = forwardVelocity + lateralVelocity;
         }
+        busBody.AddForce(Vector3.down * 12000f, ForceMode.Force);
         foreach (Transform vehicle in traffic)
         {
             vehicle.position += Vector3.forward * (7f * Time.fixedDeltaTime);
             if (vehicle.position.z > bus.position.z + 145f)
                 vehicle.position = new Vector3(vehicle.position.x, vehicle.position.y, bus.position.z - 75f);
         }
-        float speedFactor = Mathf.Clamp01(busBody.velocity.magnitude / 2.5f);
+        float speedFactor = Mathf.Clamp01(Mathf.Abs(forwardSpeed) / 3f);
         if (Mathf.Abs(steer) > 0.01f && speedFactor > 0.01f)
         {
-            Quaternion turn = Quaternion.Euler(0, steer * 24f * speedFactor * Time.fixedDeltaTime, 0);
+            float steeringRate = Mathf.Lerp(8f, 26f, speedFactor);
+            Quaternion turn = Quaternion.Euler(0, steer * steeringRate * speedFactor * Time.fixedDeltaTime, 0);
             busBody.MoveRotation(busBody.rotation * turn);
         }
         Vector3 localVelocity = bus.transform.InverseTransformDirection(busBody.velocity);
-        localVelocity.x = Mathf.Lerp(localVelocity.x, 0, Time.fixedDeltaTime * 2f);
+        localVelocity.x = Mathf.Lerp(localVelocity.x, 0, Time.fixedDeltaTime * 1.4f);
         busBody.velocity = bus.transform.TransformDirection(localVelocity);
     }
 
