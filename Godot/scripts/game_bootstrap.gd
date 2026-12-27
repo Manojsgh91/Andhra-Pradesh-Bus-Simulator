@@ -854,6 +854,7 @@ func _create_bus() -> void:
 	coach_paint.roughness = 0.38
 	coach_paint.metallic = 0.12
 	main_body.material_override = coach_paint
+	bus_livery_parts.append(main_body)
 	_add_box(bus_visual, Vector3(0, 2.72, 0), Vector3(2.35, 0.18, 7.0), Color(0.86, 0.82, 0.72))
 	for side: float in [-1.0, 1.0]:
 		for pillar_z: float in [-3.0, -1.45, 0.0, 1.45, 3.0]:
