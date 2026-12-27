@@ -1,4 +1,4 @@
-name: Godot Android Beta Runtime Smoke Test
+name: Godot Android Final 3D Camera Smoke Test
 
 on:
   workflow_dispatch:
