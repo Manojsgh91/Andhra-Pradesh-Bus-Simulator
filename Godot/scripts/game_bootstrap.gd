@@ -20,6 +20,7 @@ var right_pressed := false
 var speed_label: Label
 var distance_label: Label
 var route_label: Label
+var engine_label: Label
 var passenger_count := 0
 var fare_earned := 0
 var stop_zone := false
@@ -28,6 +29,9 @@ var current_stop_index := 0
 var traffic_vehicles: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
 var headlights_on := false
+var engine_rpm := 750.0
+var current_gear := 1
+var fuel_percent := 100.0
 var headlight_left: SpotLight3D
 var headlight_right: SpotLight3D
 var stop_names := ["VIJAYAWADA", "GUNTUR", "TENALI", "ONGOLE"]
@@ -76,6 +80,7 @@ func _physics_process(delta: float) -> void:
 	bus.move_and_slide()
 
 	distance_travelled += absf(speed) * delta
+	_update_engine(delta, throttle)
 	if stop_zone and not stop_served and speed < 0.8:
 		_board_passengers()
 	_update_traffic(delta)
@@ -383,6 +388,10 @@ func _create_mobile_ui() -> void:
 	route_label.add_theme_font_size_override("font_size", 18)
 	route_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	hud.add_child(route_label)
+	engine_label = Label.new()
+	engine_label.add_theme_font_size_override("font_size", 18)
+	engine_label.add_theme_color_override("font_color", Color(0.85, 0.93, 1.0))
+	hud.add_child(engine_label)
 	_update_hud()
 
 
@@ -436,6 +445,21 @@ func _add_box(parent: Node, location: Vector3, dimensions: Vector3, color: Color
 	return instance
 
 
+func _update_engine(delta: float, throttle: bool) -> void:
+	if speed < 0.5:
+		current_gear = 1
+		engine_rpm = move_toward(engine_rpm, 750.0 if not throttle else 1250.0, 1800.0 * delta)
+	else:
+		current_gear = clampi(int(speed / 5.0) + 1, 1, 6)
+		var gear_load := fmod(speed, 5.0) / 5.0
+		var target_rpm := 1050.0 + gear_load * 1850.0
+		if throttle:
+			target_rpm += 350.0
+		engine_rpm = move_toward(engine_rpm, target_rpm, 2400.0 * delta)
+	if throttle and speed > 0.0:
+		fuel_percent = maxf(0.0, fuel_percent - 0.0018 * delta)
+
+
 func _update_hud() -> void:
 	if speed_label:
 		speed_label.text = "SPEED  %03d km/h" % int(round(speed * 3.6))
@@ -443,3 +467,5 @@ func _update_hud() -> void:
 		distance_label.text = "DISTANCE  %.2f km" % (distance_travelled / 1000.0)
 	if route_label:
 		route_label.text = "NEXT: %s  |  PASSENGERS: %d  |  FARE: ₹%d" % [stop_names[current_stop_index], passenger_count, fare_earned]
+	if engine_label:
+		engine_label.text = "GEAR %d  |  RPM %04d  |  FUEL %.1f%%" % [current_gear, int(engine_rpm), fuel_percent]
