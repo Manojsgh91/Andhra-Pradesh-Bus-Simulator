@@ -44,4 +44,4 @@ A GitHub Actions workflow is included at `.github/workflows/unity-android.yml`. 
 - `UNITY_EMAIL`: Unity account email.
 - `UNITY_PASSWORD`: Unity account password.
 
-Keep these values in GitHub Actions repository secrets, never in source files. Run the workflow from the Actions tab. The workflow has not been run or verified yet; a successful build depends on valid Unity credentials and a compatible Unity editor image.
+Add them under **GitHub repository → Settings → Secrets and variables → Actions → New repository secret**. Create each secret with the exact name shown above. Never paste credentials into chat, README files or source code. Then open **Actions → Unity Android APK → Run workflow**. After it completes, open the run and download the `Andhra-Pradesh-Bus-Simulator-APK` artifact if the build succeeds. The latest run currently stops at licence activation, before C# compilation; no APK has been produced yet.
