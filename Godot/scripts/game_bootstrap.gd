@@ -493,7 +493,7 @@ func _create_nuzvid_bus_terminal() -> void:
 	# Large roadside terminal with a forecourt, covered platforms, ticket office and destination signage.
 	var terminal := Node3D.new()
 	terminal.name = "NuzvidMajorBusStation"
-	terminal.position = Vector3(20.0, 0.0, -1890.0)
+	terminal.position = Vector3(31.0, 0.0, -1890.0)
 	add_child(terminal)
 	_add_box(terminal, Vector3(0, 0.10, 0), Vector3(42.0, 0.20, 52.0), Color(0.30, 0.32, 0.31))
 	_add_box(terminal, Vector3(-2.0, 0.16, 17.0), Vector3(34.0, 0.12, 15.0), Color(0.18, 0.19, 0.19))
@@ -692,7 +692,7 @@ func _create_bus() -> void:
 	bus_visual = Node3D.new()
 	bus.add_child(bus_visual)
 	# Lower coach body and an open, framed upper cabin so cockpit camera has a clear view.
-	_add_box(bus_visual, Vector3(0, 0.88, 0), Vector3(2.35, 1.55, 7.0), Color(0.78, 0.12, 0.08))
+	_add_box(bus_visual, Vector3(0, 0.88, 0), Vector3(2.35, 1.55, 7.0), bus_livery_colors[bus_livery_index]))
 	_add_box(bus_visual, Vector3(0, 2.72, 0), Vector3(2.35, 0.18, 7.0), Color(0.86, 0.82, 0.72))
 	for side: float in [-1.0, 1.0]:
 		for pillar_z: float in [-3.0, -1.45, 0.0, 1.45, 3.0]:
