@@ -196,8 +196,10 @@ func _create_road() -> void:
 	for z in range(-20, -int(ROAD_LENGTH), -12):
 		_add_box(self, Vector3(0, 0.05, float(z)), Vector3(0.16, 0.025, 5.0), Color(0.92, 0.88, 0.72))
 	# Collision rails keep the coach on the carriageway without obstructing the view.
-	_add_static_box(self, Vector3(-ROAD_WIDTH * 0.5 - 0.45, 0.55, -ROAD_LENGTH * 0.5), Vector3(0.35, 1.1, ROAD_LENGTH), Color(0.48, 0.49, 0.48))
-	_add_static_box(self, Vector3(ROAD_WIDTH * 0.5 + 0.45, 0.55, -ROAD_LENGTH * 0.5), Vector3(0.35, 1.1, ROAD_LENGTH), Color(0.48, 0.49, 0.48))
+	_add_static_box(self, Vector3(-ROAD_WIDTH * 0.5 - 0.45, 0.55, -ROAD_LENGTH * 0.5), Vector3(0.35, 1.1, ROAD_LENGTH))
+	_add_box(self, Vector3(-ROAD_WIDTH * 0.5 - 0.45, 0.55, -ROAD_LENGTH * 0.5), Vector3(0.35, 1.1, ROAD_LENGTH), Color(0.48, 0.49, 0.48))
+	_add_static_box(self, Vector3(ROAD_WIDTH * 0.5 + 0.45, 0.55, -ROAD_LENGTH * 0.5), Vector3(0.35, 1.1, ROAD_LENGTH))
+	_add_box(self, Vector3(ROAD_WIDTH * 0.5 + 0.45, 0.55, -ROAD_LENGTH * 0.5), Vector3(0.35, 1.1, ROAD_LENGTH), Color(0.48, 0.49, 0.48))
 	# Dashed lane dividers for a two-lane Indian highway.
 	for z in range(-24, -int(ROAD_LENGTH), -18):
 		_add_box(self, Vector3(-ROAD_WIDTH * 0.25, 0.052, float(z)), Vector3(0.10, 0.025, 7.0), Color(0.88, 0.84, 0.68))
