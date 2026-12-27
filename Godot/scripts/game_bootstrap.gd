@@ -10,6 +10,7 @@ const STEERING_RATE := 0.78
 var bus: CharacterBody3D
 var bus_visual: Node3D
 var camera: Camera3D
+var roadside_lamps: Array[OmniLight3D] = []
 var camera_mode := 0
 var speed := 0.0
 var steering := 0.0
@@ -325,8 +326,8 @@ func _create_visual_polish() -> void:
 			if i % 2 == 0:
 				_add_box(self, Vector3(side * 7.7, 0.42, z), Vector3(0.16, 0.84, 0.16), Color(0.82, 0.84, 0.78))
 				_add_box(self, Vector3(side * 7.7, 0.65, z), Vector3(0.18, 0.18, 0.18), Color(0.86, 0.12, 0.06))
-	for i in range(12):
-		var z := -70.0 - float(i) * 170.0
+	for i in range(6):
+		var z := -70.0 - float(i) * 340.0
 		for side: float in [-1.0, 1.0]:
 			_add_box(self, Vector3(side * 10.8, 4.1, z), Vector3(0.16, 8.2, 0.16), Color(0.30, 0.32, 0.33))
 			_add_box(self, Vector3(side * 10.8 - side * 0.8, 8.1, z), Vector3(1.7, 0.12, 0.12), Color(0.30, 0.32, 0.33))
@@ -337,6 +338,7 @@ func _create_visual_polish() -> void:
 			lamp.omni_range = 13.0
 			lamp.visible = false
 			add_child(lamp)
+			roadside_lamps.append(lamp)
 
 
 func _add_bus_exterior_details() -> void:
@@ -1471,6 +1473,8 @@ func _update_day_night(delta: float) -> void:
 	if world_environment:
 		world_environment.ambient_light_energy = 0.12 + daylight * 0.62
 		world_environment.background_energy_multiplier = 0.25 + daylight * 0.75
+	for lamp in roadside_lamps:
+		lamp.visible = daylight < 0.30
 	if daylight < 0.22 and not headlights_on:
 		_toggle_headlights()
 	elif daylight >= 0.28 and headlights_on:
