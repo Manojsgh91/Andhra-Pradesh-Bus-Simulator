@@ -468,6 +468,34 @@ func _add_bus_exterior_details() -> void:
 	_add_box(bus_visual, Vector3(-0.72, 0.88, 3.66), Vector3(0.20, 0.14, 0.055), Color(0.88, 0.90, 0.82))
 	_add_box(bus_visual, Vector3(0.72, 0.88, 3.66), Vector3(0.20, 0.14, 0.055), Color(0.88, 0.90, 0.82))
 
+	# More recognisable coach mirrors: long support arms and raised mirror housings.
+	for side: float in [-1.0, 1.0]:
+		_add_box(bus_visual, Vector3(side * 1.31, 2.44, -3.02), Vector3(0.08, 0.08, 0.62), Color(0.12, 0.13, 0.14))
+		_add_box(bus_visual, Vector3(side * 1.43, 2.56, -3.20), Vector3(0.12, 0.42, 0.12), Color(0.12, 0.13, 0.14))
+		var mirror := MeshInstance3D.new()
+		var mirror_mesh := SphereMesh.new()
+		mirror_mesh.radius = 0.20
+		mirror_mesh.height = 0.34
+		mirror.mesh = mirror_mesh
+		mirror.scale = Vector3(0.55, 1.0, 0.72)
+		mirror.position = Vector3(side * 1.48, 2.65, -3.24)
+		var mirror_material := StandardMaterial3D.new()
+		mirror_material.albedo_color = Color(0.30, 0.38, 0.42)
+		mirror_material.metallic = 0.55
+		mirror_material.roughness = 0.22
+		mirror.material_override = mirror_material
+		bus_visual.add_child(mirror)
+		# Amber side marker lamps and lower passenger-step edge.
+		for marker_z in [-2.55, -1.35, 0.0, 1.35, 2.55]:
+			_add_box(bus_visual, Vector3(side * 1.225, 0.94, marker_z), Vector3(0.035, 0.10, 0.20), Color(1.0, 0.48, 0.06))
+		_add_box(bus_visual, Vector3(side * 1.22, 0.24, -2.82), Vector3(0.10, 0.08, 0.72), Color(0.28, 0.29, 0.30))
+	# Rear lamp clusters and a broad lower bumper complete the coach silhouette.
+	for side: float in [-1.0, 1.0]:
+		_add_box(bus_visual, Vector3(side * 0.94, 1.18, 3.69), Vector3(0.22, 0.52, 0.08), Color(0.12, 0.12, 0.13))
+		_add_box(bus_visual, Vector3(side * 0.94, 1.30, 3.745), Vector3(0.15, 0.15, 0.025), Color(0.88, 0.08, 0.045))
+		_add_box(bus_visual, Vector3(side * 0.94, 1.08, 3.745), Vector3(0.15, 0.12, 0.025), Color(1.0, 0.48, 0.05))
+	_add_box(bus_visual, Vector3(0, 0.40, 3.70), Vector3(2.20, 0.16, 0.14), Color(0.24, 0.25, 0.26))
+
 
 func _create_weather() -> void:
 	rain_particles = GPUParticles3D.new()
