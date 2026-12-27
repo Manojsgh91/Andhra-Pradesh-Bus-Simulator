@@ -723,6 +723,8 @@ func _create_traffic() -> void:
 		vehicle.name = "TrafficVehicle_%d" % i
 		vehicle.position = Vector3(-3.1 if i % 2 == 0 else 3.1, 0.0, -65.0 - float(i) * 85.0)
 		var direction := -1.0 if i % 2 == 0 else 1.0
+		if direction > 0.0:
+			vehicle.rotation.y = PI
 		add_child(vehicle)
 		_add_box(vehicle, Vector3(0, 0.75, 0), Vector3(1.8, 1.35, 3.8), colors[i])
 		_add_box(vehicle, Vector3(0, 1.35, -0.25), Vector3(1.55, 0.75, 1.8), Color(0.12, 0.2, 0.25))
