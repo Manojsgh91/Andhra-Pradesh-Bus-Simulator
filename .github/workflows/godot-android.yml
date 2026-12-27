@@ -1,4 +1,4 @@
-name: Godot Android Camera Audio Controls Beta
+name: Godot Android Beta Final Camera Audio Controls
 
 on:
   workflow_dispatch:
