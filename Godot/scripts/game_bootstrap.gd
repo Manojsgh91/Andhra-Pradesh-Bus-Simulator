@@ -63,6 +63,8 @@ var passenger_door: Node3D
 var door_open := false
 var door_button: Button
 var stop_passenger_groups: Array = []
+var onboard_passenger_nodes: Array[Node3D] = []
+var bus_wheels: Array[MeshInstance3D] = []
 var world_environment: Environment
 var sun_light: DirectionalLight3D
 var day_cycle_time := 0.0
@@ -122,6 +124,8 @@ func _physics_process(delta: float) -> void:
 		var steering_speed_factor := clampf(absf(speed) / MAX_SPEED, 0.18, 1.0)
 		var direction_sign := -1.0 if speed < 0.0 else 1.0
 		bus.rotation.y -= steering * STEERING_RATE * delta * steering_speed_factor * direction_sign
+	for wheel in bus_wheels:
+		wheel.rotate_object_local(Vector3.RIGHT, speed * delta / 0.55)
 	if bus_visual:
 		bus_visual.rotation.z = lerpf(bus_visual.rotation.z, -steering * 0.045 * clampf(absf(speed) / 8.0, 0.0, 1.0), 1.0 - exp(-5.0 * delta))
 	if steering_wheel_visual:
@@ -485,6 +489,7 @@ func _board_passengers() -> void:
 			passenger.visible = false
 	var boarded := randi_range(3, 12)
 	passenger_count += boarded
+	_spawn_onboard_passengers(boarded)
 	fare_earned += boarded * 25
 	wallet_balance += boarded * 25
 	completed_stops += 1
@@ -498,6 +503,42 @@ func _board_passengers() -> void:
 		current_stop_index = 0
 	_update_hud()
 	_save_progress()
+
+
+func _spawn_onboard_passengers(boarded: int) -> void:
+	var seat_positions: Array[Vector3] = [
+		Vector3(-0.62, 1.72, -0.35), Vector3(0.62, 1.72, 0.35),
+		Vector3(-0.62, 1.72, 0.55), Vector3(0.62, 1.72, 1.25),
+		Vector3(-0.62, 1.72, 1.43), Vector3(0.62, 1.72, 2.15),
+		Vector3(-0.62, 1.72, 2.31), Vector3(0.62, 1.72, 2.95),
+		Vector3(-0.62, 1.72, 3.15), Vector3(0.62, 1.72, 3.55)
+	]
+	var remaining := mini(boarded, seat_positions.size() - onboard_passenger_nodes.size())
+	for i in range(remaining):
+		var passenger := Node3D.new()
+		passenger.position = seat_positions[onboard_passenger_nodes.size()]
+		bus_visual.add_child(passenger)
+		var body := MeshInstance3D.new()
+		var body_mesh := CapsuleMesh.new()
+		body_mesh.radius = 0.17
+		body_mesh.height = 0.56
+		body.mesh = body_mesh
+		body.position.y = -0.14
+		var shirt := StandardMaterial3D.new()
+		shirt.albedo_color = [Color(0.12, 0.38, 0.68), Color(0.72, 0.18, 0.12), Color(0.15, 0.48, 0.28), Color(0.72, 0.54, 0.12)][randi_range(0, 3)]
+		body.material_override = shirt
+		passenger.add_child(body)
+		var head := MeshInstance3D.new()
+		var head_mesh := SphereMesh.new()
+		head_mesh.radius = 0.12
+		head_mesh.height = 0.24
+		head.mesh = head_mesh
+		head.position.y = 0.24
+		var skin := StandardMaterial3D.new()
+		skin.albedo_color = Color(0.62, 0.40, 0.27)
+		head.material_override = skin
+		passenger.add_child(head)
+		onboard_passenger_nodes.append(passenger)
 
 
 func _create_waiting_passengers() -> void:
@@ -587,6 +628,18 @@ func _create_bus() -> void:
 	steering_material.albedo_color = Color(0.035, 0.035, 0.04)
 	steering_wheel.material_override = steering_material
 	bus_visual.add_child(steering_wheel)
+	# Simple driver figure in the right-hand seat.
+	_add_box(bus_visual, Vector3(0.58, 1.47, -1.08), Vector3(0.48, 0.72, 0.42), Color(0.16, 0.28, 0.52))
+	var driver_head := MeshInstance3D.new()
+	var driver_head_mesh := SphereMesh.new()
+	driver_head_mesh.radius = 0.19
+	driver_head_mesh.height = 0.38
+	driver_head.mesh = driver_head_mesh
+	driver_head.position = Vector3(0.58, 1.98, -1.1)
+	var driver_skin := StandardMaterial3D.new()
+	driver_skin.albedo_color = Color(0.58, 0.37, 0.25)
+	driver_head.material_override = driver_skin
+	bus_visual.add_child(driver_head)
 	# Passenger cabin: paired seats, aisle, overhead luggage racks and grab rails.
 	for row_index in range(6):
 		var seat_z := -0.35 + float(row_index) * 0.88
@@ -633,6 +686,7 @@ func _create_bus() -> void:
 			wheel_mat.roughness = 0.95
 			wheel.material_override = wheel_mat
 			bus_visual.add_child(wheel)
+			bus_wheels.append(wheel)
 
 	headlight_left = _make_headlight(Vector3(-0.72, 1.65, -3.4))
 	headlight_right = _make_headlight(Vector3(0.72, 1.65, -3.4))
