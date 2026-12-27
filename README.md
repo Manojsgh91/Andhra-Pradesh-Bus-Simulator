@@ -35,3 +35,13 @@ This is an early playable foundation using Unity primitives, not a finished comm
 
 ## Commercial use
 Use only original assets or assets whose licences explicitly permit commercial use. Unity Personal commercial eligibility and Google Play Console registration/testing requirements must be checked before release.
+
+## Automated Android APK build
+
+A GitHub Actions workflow is included at `.github/workflows/unity-android.yml`. It can build the Android APK and upload it as a workflow artifact after Unity licensing secrets are configured in the repository:
+
+- `UNITY_LICENSE`: Unity Personal licence serialisation / activation file contents supported by GameCI.
+- `UNITY_EMAIL`: Unity account email.
+- `UNITY_PASSWORD`: Unity account password.
+
+Keep these values in GitHub Actions repository secrets, never in source files. Run the workflow from the Actions tab. The workflow has not been run or verified yet; a successful build depends on valid Unity credentials and a compatible Unity editor image.
