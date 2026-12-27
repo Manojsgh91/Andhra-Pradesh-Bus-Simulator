@@ -42,6 +42,10 @@ var completed_stops := 0
 var route_bonus := 0
 var mission_target_stops := 4
 var mission_complete := false
+var collision_cooldown := 0.0
+var horn_time := 0.0
+var horn_label: Label
+var road_signs: Array[Node3D] = []
 var save_label: Label
 var pause_overlay: ColorRect
 var game_paused := false
@@ -71,6 +75,7 @@ func _ready() -> void:
 	_create_roadside()
 	_create_weather()
 	_create_settlement()
+	_create_highway_landmarks()
 	_create_bus()
 	_create_bus_stops()
 	_create_waiting_passengers()
@@ -133,7 +138,9 @@ func _physics_process(delta: float) -> void:
 	if stop_zone and not stop_served and speed < 0.8 and door_open:
 		_board_passengers()
 	_update_traffic(delta)
+	_check_traffic_collision(delta)
 	_update_camera(delta)
+	_update_horn(delta)
 	_update_hud()
 
 
@@ -326,6 +333,78 @@ func _create_settlement() -> void:
 			lamp.omni_range = 8.0
 			lamp.visible = false
 			add_child(lamp)
+
+
+func _create_highway_landmarks() -> void:
+	# Fields, roadside walls, kilometre stones, highway signs and a small toll canopy.
+	var field_colors: Array[Color] = [Color(0.42, 0.48, 0.19), Color(0.55, 0.52, 0.22), Color(0.30, 0.42, 0.18)]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7731
+	for i in range(24):
+		var z := -18.0 - float(i) * 36.0
+		for side: float in [-1.0, 1.0]:
+			var field_x := side * 39.0
+			_add_box(self, Vector3(field_x, -0.12, z), Vector3(22.0, 0.12, 34.0), field_colors[rng.randi_range(0, field_colors.size() - 1)])
+			if i % 3 == 0:
+				_add_box(self, Vector3(side * 9.1, 0.55, z), Vector3(0.14, 1.1, 0.14), Color(0.72, 0.72, 0.68))
+				var marker := Label3D.new()
+				marker.text = "%d KM" % (i + 1)
+				marker.font_size = 24
+				marker.pixel_size = 0.012
+				marker.position = Vector3(side * 9.0, 1.35, z)
+				marker.rotation.y = -PI * 0.5 if side < 0 else PI * 0.5
+				marker.modulate = Color(0.95, 0.92, 0.72)
+				add_child(marker)
+		if i % 6 == 2:
+			var board := Node3D.new()
+			board.position = Vector3(-9.0, 0.0, z - 5.0)
+			add_child(board)
+			_add_box(board, Vector3(0, 3.0, 0), Vector3(0.18, 6.0, 0.18), Color(0.38, 0.38, 0.34))
+			_add_box(board, Vector3(0, 5.7, 0), Vector3(0.18, 0.18, 0.18), Color(0.38, 0.38, 0.34))
+			_add_box(board, Vector3(0, 4.8, -0.12), Vector3(0.22, 1.45, 3.8), Color(0.04, 0.30, 0.20))
+			var sign := Label3D.new()
+			sign.text = "VIJAYAWADA  →\nGUNTUR  ←"
+			sign.font_size = 28
+			sign.pixel_size = 0.012
+			sign.position = Vector3(-0.13, 4.8, -0.15)
+			sign.rotation.y = PI * 0.5
+			sign.modulate = Color.WHITE
+			board.add_child(sign)
+	# Small toll plaza landmark ahead, outside the current playable road section.
+	var toll_z := -865.0
+	for lane_x: float in [-4.5, 0.0, 4.5]:
+		_add_box(self, Vector3(lane_x, 3.6, toll_z), Vector3(0.22, 7.2, 0.22), Color(0.76, 0.76, 0.72))
+	_add_box(self, Vector3(0, 7.0, toll_z), Vector3(12.0, 0.35, 0.5), Color(0.88, 0.82, 0.66))
+	for lane_x: float in [-4.5, 0.0, 4.5]:
+		_add_box(self, Vector3(lane_x, 4.5, toll_z - 0.3), Vector3(3.4, 1.2, 0.16), Color(0.04, 0.28, 0.19))
+
+
+func _check_traffic_collision(delta: float) -> void:
+	collision_cooldown = maxf(0.0, collision_cooldown - delta)
+	if collision_cooldown > 0.0:
+		return
+	for vehicle in traffic_vehicles:
+		var relative := vehicle.global_position - bus.global_position
+		if absf(relative.z) < 3.5 and absf(relative.x) < 2.25 and absf(relative.y) < 2.0:
+			speed = minf(speed, 2.0)
+			collision_cooldown = 2.0
+			if horn_label:
+				horn_label.text = "TRAFFIC IMPACT - SLOW DOWN"
+				horn_time = 2.0
+			return
+
+
+func _update_horn(delta: float) -> void:
+	if horn_time > 0.0:
+		horn_time = maxf(0.0, horn_time - delta)
+		if horn_time == 0.0 and horn_label:
+			horn_label.text = ""
+
+
+func _honk() -> void:
+	if horn_label:
+		horn_label.text = "HORN!"
+		horn_time = 0.8
 
 
 func _create_bus_stops() -> void:
@@ -664,6 +743,16 @@ func _create_mobile_ui() -> void:
 	weather_label.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
 	weather_label.position = Vector2(screen.x - 190, 78)
 	layer.add_child(weather_label)
+	var horn_button := _make_button("HORN", 82, 42)
+	extra_row.add_child(horn_button)
+	horn_button.pressed.connect(_honk)
+	horn_label = Label.new()
+	horn_label.position = Vector2(screen.x * 0.5 - 120, 22)
+	horn_label.size = Vector2(280, 42)
+	horn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	horn_label.add_theme_font_size_override("font_size", 20)
+	horn_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.18))
+	layer.add_child(horn_label)
 	var save_button := _make_button("SAVE", 76, 42)
 	extra_row.add_child(save_button)
 	save_button.pressed.connect(_save_progress)
