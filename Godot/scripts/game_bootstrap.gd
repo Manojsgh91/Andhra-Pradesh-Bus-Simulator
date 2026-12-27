@@ -52,6 +52,7 @@ func _ready() -> void:
 	_create_environment()
 	_create_road()
 	_create_roadside()
+	_create_settlement()
 	_create_bus()
 	_create_bus_stops()
 	_create_traffic()
@@ -201,6 +202,48 @@ func _create_roadside() -> void:
 			add_child(crown)
 
 
+func _create_settlement() -> void:
+	# Small Andhra roadside settlement: houses, shops, compound walls and utility poles.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 44021
+	var building_colors: Array[Color] = [Color(0.83, 0.72, 0.54), Color(0.72, 0.76, 0.67), Color(0.82, 0.58, 0.42), Color(0.68, 0.72, 0.78)]
+	for i in range(12):
+		var z := -38.0 - float(i) * 67.0
+		for side: float in [-1.0, 1.0]:
+			var x := side * rng.randf_range(18.0, 25.0)
+			var width := rng.randf_range(5.0, 8.0)
+			var depth := rng.randf_range(5.0, 8.0)
+			var height := rng.randf_range(3.2, 4.8)
+			var wall_color: Color = building_colors[rng.randi_range(0, building_colors.size() - 1)]
+			_add_box(self, Vector3(x, height * 0.5, z), Vector3(width, height, depth), wall_color)
+			_add_box(self, Vector3(x, height + 0.12, z), Vector3(width + 0.5, 0.24, depth + 0.5), Color(0.48, 0.19, 0.12))
+			_add_box(self, Vector3(x, 1.1, z - depth * 0.5 - 0.035), Vector3(1.05, 2.1, 0.08), Color(0.22, 0.12, 0.08))
+			_add_box(self, Vector3(x - width * 0.27, 2.35, z - depth * 0.5 - 0.05), Vector3(0.95, 0.72, 0.08), Color(0.18, 0.36, 0.48))
+			_add_box(self, Vector3(x + width * 0.27, 2.35, z - depth * 0.5 - 0.05), Vector3(0.95, 0.72, 0.08), Color(0.18, 0.36, 0.48))
+			_add_box(self, Vector3(x - side * (width * 0.5 + 0.8), 0.55, z), Vector3(0.18, 1.1, depth + 2.0), Color(0.72, 0.68, 0.55))
+		if i % 3 == 0:
+			var sign := Label3D.new()
+			sign.text = "TEA & TIFFINS" if i % 2 == 0 else "ANDHRA MEESEVA"
+			sign.font_size = 30
+			sign.pixel_size = 0.012
+			sign.position = Vector3(-18.0, 4.2, z - 4.0)
+			sign.rotation.y = PI * 0.5
+			sign.modulate = Color(1.0, 0.9, 0.55)
+			add_child(sign)
+	for i in range(18):
+		var z := -25.0 - float(i) * 48.0
+		for side: float in [-1.0, 1.0]:
+			var x := side * 10.2
+			_add_box(self, Vector3(x, 3.0, z), Vector3(0.14, 6.0, 0.14), Color(0.34, 0.32, 0.28))
+			_add_box(self, Vector3(x - side * 0.9, 5.8, z), Vector3(2.0, 0.12, 0.12), Color(0.34, 0.32, 0.28))
+			var lamp := OmniLight3D.new()
+			lamp.position = Vector3(x - side * 1.65, 5.65, z)
+			lamp.light_energy = 0.45
+			lamp.omni_range = 8.0
+			lamp.visible = false
+			add_child(lamp)
+
+
 func _create_bus_stops() -> void:
 	var positions := [-130.0, -350.0, -570.0, -790.0]
 	for i in range(positions.size()):
@@ -262,8 +305,33 @@ func _create_bus() -> void:
 
 	bus_visual = Node3D.new()
 	bus.add_child(bus_visual)
-	_add_box(bus_visual, Vector3(0, 1.35, 0), Vector3(2.35, 2.55, 7.0), Color(0.78, 0.12, 0.08))
-	_add_box(bus_visual, Vector3(0, 2.35, -0.45), Vector3(2.22, 1.05, 4.5), Color(0.12, 0.24, 0.31))
+	# Lower coach body and an open, framed upper cabin so cockpit camera has a clear view.
+	_add_box(bus_visual, Vector3(0, 0.88, 0), Vector3(2.35, 1.55, 7.0), Color(0.78, 0.12, 0.08))
+	_add_box(bus_visual, Vector3(0, 2.72, 0), Vector3(2.35, 0.18, 7.0), Color(0.86, 0.82, 0.72))
+	for side: float in [-1.0, 1.0]:
+		for pillar_z: float in [-3.0, -1.45, 0.0, 1.45, 3.0]:
+			_add_box(bus_visual, Vector3(side * 1.12, 2.12, pillar_z), Vector3(0.12, 1.05, 0.13), Color(0.78, 0.12, 0.08))
+		for window_z: float in [-2.22, -0.72, 0.78, 2.22]:
+			_add_box(bus_visual, Vector3(side * 1.13, 2.13, window_z), Vector3(0.045, 0.78, 1.25), Color(0.055, 0.15, 0.21))
+	_add_box(bus_visual, Vector3(-1.05, 2.12, -3.38), Vector3(0.13, 1.0, 0.13), Color(0.78, 0.12, 0.08))
+	_add_box(bus_visual, Vector3(1.05, 2.12, -3.38), Vector3(0.13, 1.0, 0.13), Color(0.78, 0.12, 0.08))
+	_add_box(bus_visual, Vector3(0, 2.62, -3.38), Vector3(2.2, 0.12, 0.13), Color(0.78, 0.12, 0.08))
+	# Right-hand-drive cockpit: driver's seat, dashboard and steering wheel.
+	_add_box(bus_visual, Vector3(0.58, 1.15, -1.05), Vector3(0.62, 0.82, 0.62), Color(0.12, 0.13, 0.15))
+	_add_box(bus_visual, Vector3(0.0, 1.55, -2.72), Vector3(2.12, 0.34, 0.62), Color(0.10, 0.12, 0.14))
+	_add_box(bus_visual, Vector3(0.58, 1.88, -2.38), Vector3(0.08, 0.48, 0.08), Color(0.13, 0.13, 0.13))
+	var steering_wheel := MeshInstance3D.new()
+	var steering_mesh := CylinderMesh.new()
+	steering_mesh.top_radius = 0.31
+	steering_mesh.bottom_radius = 0.31
+	steering_mesh.height = 0.07
+	steering_wheel.mesh = steering_mesh
+	steering_wheel.rotation.x = PI * 0.5
+	steering_wheel.position = Vector3(0.58, 1.92, -2.34)
+	var steering_material := StandardMaterial3D.new()
+	steering_material.albedo_color = Color(0.035, 0.035, 0.04)
+	steering_wheel.material_override = steering_material
+	bus_visual.add_child(steering_wheel)
 	_add_box(bus_visual, Vector3(0, 0.48, -3.53), Vector3(2.3, 0.55, 0.12), Color(0.92, 0.84, 0.63))
 	_add_box(bus_visual, Vector3(0, 0.52, 3.53), Vector3(2.3, 0.5, 0.12), Color(0.15, 0.15, 0.16))
 	# Exterior details to make the placeholder coach read more clearly as an Indian bus.
@@ -272,8 +340,6 @@ func _create_bus() -> void:
 	_add_box(bus_visual, Vector3(0, 2.35, -3.02), Vector3(2.02, 0.82, 0.07), Color(0.055, 0.12, 0.17))
 	_add_box(bus_visual, Vector3(0, 2.38, 3.02), Vector3(2.02, 0.72, 0.07), Color(0.055, 0.12, 0.17))
 	for side: float in [-1.0, 1.0]:
-		for window_z: float in [-1.95, -0.72, 0.52, 1.76]:
-			_add_box(bus_visual, Vector3(side * 1.19, 2.12, window_z), Vector3(0.055, 0.78, 1.05), Color(0.055, 0.15, 0.21))
 		_add_box(bus_visual, Vector3(side * 1.205, 1.65, 0.0), Vector3(0.045, 0.045, 6.6), Color(0.94, 0.88, 0.72))
 	_add_box(bus_visual, Vector3(0, 2.76, 0), Vector3(0.72, 0.08, 1.1), Color(0.72, 0.12, 0.08))
 	for side in [-1.0, 1.0]:
@@ -370,17 +436,24 @@ func _create_camera() -> void:
 
 
 func _update_camera(delta: float) -> void:
-	var offset := Vector3(0, 4.5, 9.5)
-	var look_offset := Vector3(0, 1.5, -4.0)
+	var offset := Vector3(0, 4.8, 10.5)
+	var look_offset := Vector3(0, 1.6, -5.0)
+	var follow_speed := 4.0
 	match camera_mode:
 		1:
-			offset = Vector3(0, 3.0, 6.2)
-			look_offset = Vector3(0, 1.5, -6.0)
+			offset = Vector3(0, 3.0, 6.4)
+			look_offset = Vector3(0, 1.6, -7.0)
 		2:
-			offset = Vector3(0, 3.0, -1.0)
-			look_offset = Vector3(0, 1.6, -12.0)
+			# Driver eye point inside the right-hand-drive cockpit.
+			offset = Vector3(0.58, 2.15, -1.65)
+			look_offset = Vector3(0.58, 2.0, -22.0)
+			follow_speed = 12.0
+		3:
+			# Exterior front-facing view looking back at the coach.
+			offset = Vector3(0, 3.2, -10.0)
+			look_offset = Vector3(0, 1.8, 1.0)
 	var target := bus.global_position + bus.global_transform.basis * offset
-	camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-4.0 * delta))
+	camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-follow_speed * delta))
 	camera.look_at(bus.global_position + bus.global_transform.basis * look_offset, Vector3.UP)
 
 
@@ -480,7 +553,7 @@ func _make_box_control_visual(radius: float, color: Color) -> ColorRect:
 
 
 func _cycle_camera() -> void:
-	camera_mode = (camera_mode + 1) % 3
+	camera_mode = (camera_mode + 1) % 4
 
 
 func _make_button(caption: String, width: float, height: float) -> Button:
