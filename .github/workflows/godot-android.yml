@@ -1,4 +1,4 @@
-name: Godot Android Beta Final Diesel Camera Polish
+name: Godot Android Beta Runtime Smoke Test
 
 on:
   workflow_dispatch:
@@ -21,6 +21,9 @@ jobs:
       - name: Import and validate project
         run: |
           godot-bin/Godot_v4.4-stable_linux.x86_64 --headless --editor --path Godot --quit
+      - name: Run 3D scene smoke test
+        run: |
+          godot-bin/Godot_v4.4-stable_linux.x86_64 --headless --path Godot --quit-after 5
 
   android-debug:
     name: Export Android debug APK
