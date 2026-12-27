@@ -424,6 +424,27 @@ func _add_bus_exterior_details() -> void:
 	_add_box(bus_visual, Vector3(0, 2.77, 0.25), Vector3(1.0, 0.08, 1.6), Color(0.16, 0.18, 0.19))
 	_add_box(bus_visual, Vector3(0, 0.42, -3.64), Vector3(2.25, 0.18, 0.16), Color(0.76, 0.78, 0.76))
 
+	# Coach front detailing: split grille, headlamp housings, indicators and registration plate.
+	_add_box(bus_visual, Vector3(0, 0.91, -3.70), Vector3(0.82, 0.34, 0.055), Color(0.055, 0.065, 0.07))
+	for grille_y in [0.80, 0.88, 0.96, 1.04]:
+		_add_box(bus_visual, Vector3(0, grille_y, -3.735), Vector3(0.74, 0.025, 0.018), Color(0.48, 0.51, 0.52))
+	for side in [-1.0, 1.0]:
+		_add_box(bus_visual, Vector3(side * 0.78, 1.63, -3.69), Vector3(0.48, 0.34, 0.075), Color(0.12, 0.13, 0.14))
+		_add_box(bus_visual, Vector3(side * 0.78, 1.63, -3.735), Vector3(0.36, 0.20, 0.025), Color(0.92, 0.88, 0.68))
+		_add_box(bus_visual, Vector3(side * 1.04, 1.34, -3.69), Vector3(0.18, 0.12, 0.06), Color(1.0, 0.48, 0.035))
+		# Lower side luggage-compartment seams and reflective safety strips.
+		_add_box(bus_visual, Vector3(side * 1.205, 0.66, -0.65), Vector3(0.025, 0.48, 1.35), Color(0.20, 0.21, 0.22))
+		_add_box(bus_visual, Vector3(side * 1.225, 0.42, 0.25), Vector3(0.025, 0.07, 5.8), Color(0.88, 0.78, 0.42))
+	# Roof-mounted air-conditioning pod and exhaust details.
+	_add_box(bus_visual, Vector3(0, 2.91, 0.25), Vector3(1.12, 0.30, 1.55), Color(0.68, 0.70, 0.69))
+	_add_box(bus_visual, Vector3(0, 3.075, 0.25), Vector3(0.86, 0.035, 1.18), Color(0.24, 0.27, 0.28))
+	for vent_z in [-0.18, 0.05, 0.28, 0.51, 0.74]:
+		_add_box(bus_visual, Vector3(0, 3.10, vent_z), Vector3(0.78, 0.018, 0.035), Color(0.12, 0.14, 0.15))
+	# Rear route plate and a pair of reverse lamps.
+	_add_box(bus_visual, Vector3(0, 2.68, 3.66), Vector3(1.25, 0.22, 0.055), Color(0.025, 0.07, 0.08))
+	_add_box(bus_visual, Vector3(-0.72, 0.88, 3.66), Vector3(0.20, 0.14, 0.055), Color(0.88, 0.90, 0.82))
+	_add_box(bus_visual, Vector3(0.72, 0.88, 3.66), Vector3(0.20, 0.14, 0.055), Color(0.88, 0.90, 0.82))
+
 
 func _create_weather() -> void:
 	rain_particles = GPUParticles3D.new()
