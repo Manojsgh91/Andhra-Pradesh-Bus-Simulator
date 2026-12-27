@@ -1133,15 +1133,15 @@ func _create_mobile_ui() -> void:
 	add_child(layer)
 	var screen := get_viewport().get_visible_rect().size
 
-	# LEFT SIDE: steering and driving. TouchScreenButtons allow multi-finger input.
-	_make_touch_control(layer, "◀", "steer_left", Vector2(62, screen.y - 82), 38)
-	_make_touch_control(layer, "▶", "steer_right", Vector2(152, screen.y - 82), 38)
-	_make_touch_control(layer, "BRAKE", "brake", Vector2(screen.x - 164, screen.y - 82), 38)
-	_make_touch_control(layer, "ACCEL", "accelerate", Vector2(screen.x - 70, screen.y - 82), 38)
+	# LEFT SIDE: steering, accelerator and brake. Right-side panel is reserved for vehicle functions.
+	_make_touch_control(layer, "◀", "steer_left", Vector2(58, screen.y - 82), 38)
+	_make_touch_control(layer, "▶", "steer_right", Vector2(148, screen.y - 82), 38)
+	_make_touch_control(layer, "BRAKE", "brake", Vector2(244, screen.y - 82), 38)
+	_make_touch_control(layer, "ACCEL", "accelerate", Vector2(338, screen.y - 82), 38)
 
 	# RIGHT SIDE: vehicle functions grouped vertically, away from the road centre.
 	var control_x := screen.x - 104.0
-	var camera_button := _make_control_button(layer, "360 CAMERA", Vector2(control_x, 26), 104, 40)
+	var camera_button := _make_control_button(layer, "CAMERA", Vector2(control_x, 26), 104, 40)
 	camera_button.pressed.connect(_cycle_camera)
 	camera_label = Label.new()
 	camera_label.text = "360 ORBIT"
@@ -1341,11 +1341,11 @@ func _toggle_wipers() -> void:
 
 
 func _update_wipers(delta: float) -> void:
-	var sweep := sin(Time.get_ticks_msec() * 0.006) * 0.42
+	var sweep := sin(Time.get_ticks_msec() * 0.006) * 0.52
 	for i in range(wiper_nodes.size()):
 		var pivot := wiper_nodes[i]
 		if is_instance_valid(pivot):
-			pivot.rotation.z = sweep if wipers_on else lerpf(pivot.rotation.z, 0.0, 1.0 - exp(-8.0 * delta))
+			pivot.rotation.y = sweep if wipers_on else lerpf(pivot.rotation.y, 0.0, 1.0 - exp(-8.0 * delta))
 
 
 func _toggle_passenger_door() -> void:
@@ -1451,11 +1451,11 @@ func _fill_engine_audio() -> void:
 	for i in range(available):
 		var engine_frequency := 27.0 + engine_rpm / 92.0
 		audio_phase = fmod(audio_phase + TAU * engine_frequency / sample_rate, TAU)
-		var engine_sample := sin(audio_phase) * 0.045 + sin(audio_phase * 2.0) * 0.022 + sin(audio_phase * 3.0) * 0.009
+		var engine_sample := sin(audio_phase) * 0.085 + sin(audio_phase * 2.0) * 0.038 + sin(audio_phase * 3.0) * 0.016
 		var sample := engine_sample
 		if horn_active:
 			var horn_phase := audio_phase * (445.0 / engine_frequency)
-			sample += (sin(horn_phase) + sin(horn_phase * 1.245)) * 0.12
+			sample += (sin(horn_phase) + sin(horn_phase * 1.245) + sin(horn_phase * 2.0) * 0.25) * 0.20
 		var output := clampf(sample, -0.8, 0.8)
 		engine_playback.push_frame(Vector2(output, output))
 
