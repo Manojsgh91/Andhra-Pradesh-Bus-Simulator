@@ -39,6 +39,9 @@ var current_gear := 1
 var fuel_percent := 100.0
 var wallet_balance := 0
 var completed_stops := 0
+var route_bonus := 0
+var mission_target_stops := 4
+var mission_complete := false
 var save_label: Label
 var pause_overlay: ColorRect
 var game_paused := false
@@ -269,6 +272,8 @@ func _cycle_weather() -> void:
 
 
 func _update_weather() -> void:
+	if rain_particles and bus:
+		rain_particles.global_position = bus.global_position + Vector3(0, 8, -5)
 	if not world_environment:
 		return
 	world_environment.fog_enabled = weather_mode == 2
@@ -368,6 +373,11 @@ func _board_passengers() -> void:
 	fare_earned += boarded * 25
 	wallet_balance += boarded * 25
 	completed_stops += 1
+	if completed_stops % mission_target_stops == 0:
+		var bonus := 500
+		wallet_balance += bonus
+		route_bonus += bonus
+		mission_complete = true
 	current_stop_index += 1
 	if current_stop_index >= stop_names.size():
 		current_stop_index = 0
@@ -661,7 +671,7 @@ func _create_mobile_ui() -> void:
 	extra_row.add_child(refuel_button)
 	refuel_button.pressed.connect(_refuel_bus)
 	save_label = Label.new()
-	save_label.text = "CAREER  |  STOPS: %d" % completed_stops
+	save_label.text = "CAREER  |  STOPS: %d/%d" % [completed_stops % mission_target_stops, mission_target_stops]
 	save_label.add_theme_font_size_override("font_size", 15)
 	save_label.add_theme_color_override("font_color", Color(0.95, 0.9, 0.72))
 	save_label.position = Vector2(22, 126)
@@ -820,6 +830,8 @@ func _update_hud() -> void:
 		route_label.text = "NEXT: %s  |  PASSENGERS: %d  |  FARE: ₹%d" % [stop_names[current_stop_index], passenger_count, fare_earned]
 	if engine_label:
 		engine_label.text = "GEAR %d  |  RPM %04d  |  FUEL %.1f%%  |  CASH ₹%d" % [current_gear, int(engine_rpm), fuel_percent, wallet_balance]
+	if save_label and not game_paused:
+		save_label.text = "ROUTE %d/4  |  MISSION STOPS %d/%d" % [current_stop_index + 1, completed_stops % mission_target_stops, mission_target_stops]
 
 
 func _save_progress() -> void:
@@ -828,12 +840,13 @@ func _save_progress() -> void:
 	data.set_value("career", "fares", fare_earned)
 	data.set_value("career", "passengers", passenger_count)
 	data.set_value("career", "stops", completed_stops)
+	data.set_value("career", "route_bonus", route_bonus)
 	data.set_value("career", "distance", distance_travelled)
 	data.set_value("career", "fuel", fuel_percent)
 	data.set_value("career", "weather", weather_mode)
 	data.save("user://career_save.cfg")
 	if save_label:
-		save_label.text = "CAREER SAVED  |  STOPS: %d" % completed_stops
+		save_label.text = "CAREER SAVED  |  STOPS: %d  |  BONUS: ₹%d" % [completed_stops, route_bonus]
 
 
 func _load_progress() -> void:
@@ -844,6 +857,7 @@ func _load_progress() -> void:
 	fare_earned = int(data.get_value("career", "fares", 0))
 	passenger_count = int(data.get_value("career", "passengers", 0))
 	completed_stops = int(data.get_value("career", "stops", 0))
+	route_bonus = int(data.get_value("career", "route_bonus", 0))
 	distance_travelled = float(data.get_value("career", "distance", 0.0))
 	fuel_percent = float(data.get_value("career", "fuel", 100.0))
 	weather_mode = int(data.get_value("career", "weather", 0))
