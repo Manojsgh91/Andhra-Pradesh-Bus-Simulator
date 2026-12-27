@@ -1,6 +1,6 @@
 extends Node3D
 
-const ROAD_LENGTH := 900.0
+const ROAD_LENGTH := 2000.0
 const ROAD_WIDTH := 14.0
 const MAX_SPEED := 22.2 # 80 km/h service-bus speed limit
 const ACCELERATION := 8.0
@@ -40,7 +40,8 @@ var fuel_percent := 100.0
 var wallet_balance := 0
 var completed_stops := 0
 var route_bonus := 0
-var mission_target_stops := 4
+var service_route_distance := 0.0
+var mission_target_stops := 8
 var mission_complete := false
 var collision_cooldown := 0.0
 var horn_time := 0.0
@@ -67,7 +68,7 @@ var day_cycle_time := 0.0
 var weather_mode := 0
 var weather_label: Label
 var rain_particles: GPUParticles3D
-var stop_names := ["VIJAYAWADA", "GUNTUR", "TENALI", "ONGOLE"]
+var stop_names := ["VIJAYAWADA", "GUNTUR", "TENALI", "ONGOLE", "CHIRALA", "BAPATLA", "PONNUR", "MANGALAGIRI"]
 
 
 func _ready() -> void:
@@ -135,6 +136,7 @@ func _physics_process(delta: float) -> void:
 	bus.move_and_slide()
 
 	distance_travelled += absf(speed) * delta
+	service_route_distance += absf(speed) * delta
 	_update_engine(delta, throttle)
 	_update_day_night(delta)
 	_update_weather()
@@ -231,7 +233,7 @@ func _create_road() -> void:
 func _create_roadside() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 78123
-	for i in range(72):
+	for i in range(144):
 		var z := -12.0 - float(i) * 12.0
 		for side in [-1.0, 1.0]:
 			var x: float = side * rng.randf_range(12.0, 29.0)
@@ -302,7 +304,7 @@ func _create_settlement() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 44021
 	var building_colors: Array[Color] = [Color(0.83, 0.72, 0.54), Color(0.72, 0.76, 0.67), Color(0.82, 0.58, 0.42), Color(0.68, 0.72, 0.78)]
-	for i in range(12):
+	for i in range(24):
 		var z := -38.0 - float(i) * 67.0
 		for side: float in [-1.0, 1.0]:
 			var x := side * rng.randf_range(18.0, 25.0)
@@ -344,7 +346,7 @@ func _create_highway_landmarks() -> void:
 	var field_colors: Array[Color] = [Color(0.42, 0.48, 0.19), Color(0.55, 0.52, 0.22), Color(0.30, 0.42, 0.18)]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7731
-	for i in range(24):
+	for i in range(48):
 		var z := -18.0 - float(i) * 36.0
 		for side: float in [-1.0, 1.0]:
 			var field_x := side * 39.0
@@ -375,7 +377,7 @@ func _create_highway_landmarks() -> void:
 			sign.modulate = Color.WHITE
 			board.add_child(sign)
 	# Small toll plaza landmark ahead, outside the current playable road section.
-	var toll_z := -865.0
+	var toll_z := -1785.0
 	for lane_x: float in [-4.5, 0.0, 4.5]:
 		_add_box(self, Vector3(lane_x, 3.6, toll_z), Vector3(0.22, 7.2, 0.22), Color(0.76, 0.76, 0.72))
 	_add_box(self, Vector3(0, 7.0, toll_z), Vector3(12.0, 0.35, 0.5), Color(0.88, 0.82, 0.66))
@@ -416,7 +418,7 @@ func _honk() -> void:
 func _create_fuel_stations() -> void:
 	for station_z in [-285.0, -665.0]:
 		var station := Node3D.new()
-		station.position = Vector3(18.0, 0.0, station_z)
+		station.position = Vector3(0.0, 0.0, station_z)
 		add_child(station)
 		_add_box(station, Vector3(0, 0.12, 0), Vector3(8.0, 0.24, 12.0), Color(0.28, 0.30, 0.29))
 		_add_box(station, Vector3(0, 3.1, -4.2), Vector3(7.0, 0.25, 2.0), Color(0.78, 0.10, 0.08))
@@ -442,7 +444,7 @@ func _is_at_fuel_station() -> bool:
 
 
 func _create_bus_stops() -> void:
-	var positions := [-130.0, -350.0, -570.0, -790.0]
+	var positions := [-130.0, -350.0, -570.0, -790.0, -1010.0, -1230.0, -1450.0, -1670.0]
 	for i in range(positions.size()):
 		var stop := Area3D.new()
 		stop.name = "BusStop_%d" % i
@@ -487,7 +489,7 @@ func _board_passengers() -> void:
 	wallet_balance += boarded * 25
 	completed_stops += 1
 	if completed_stops % mission_target_stops == 0:
-		var bonus := 500
+		var bonus := 1000
 		wallet_balance += bonus
 		route_bonus += bonus
 		mission_complete = true
@@ -499,7 +501,7 @@ func _board_passengers() -> void:
 
 
 func _create_waiting_passengers() -> void:
-	var positions := [-130.0, -350.0, -570.0, -790.0]
+	var positions := [-130.0, -350.0, -570.0, -790.0, -1010.0, -1230.0, -1450.0, -1670.0]
 	var shirt_colors: Array[Color] = [Color(0.12, 0.35, 0.72), Color(0.72, 0.18, 0.12), Color(0.12, 0.48, 0.28), Color(0.72, 0.55, 0.12)]
 	for stop_index in range(positions.size()):
 		var group: Array[Node3D] = []
@@ -973,7 +975,7 @@ func _update_hud() -> void:
 	if engine_label:
 		engine_label.text = "GEAR %d  |  RPM %04d  |  FUEL %.1f%%  |  CASH ₹%d" % [current_gear, int(engine_rpm), fuel_percent, wallet_balance]
 	if save_label and not game_paused:
-		save_label.text = "ROUTE %d/4  |  MISSION STOPS %d/%d" % [current_stop_index + 1, completed_stops % mission_target_stops, mission_target_stops]
+		save_label.text = "ROUTE %d/8  |  MISSION STOPS %d/%d" % [current_stop_index + 1, completed_stops % mission_target_stops, mission_target_stops]
 
 
 func _save_progress() -> void:
@@ -984,6 +986,7 @@ func _save_progress() -> void:
 	data.set_value("career", "stops", completed_stops)
 	data.set_value("career", "route_bonus", route_bonus)
 	data.set_value("career", "distance", distance_travelled)
+	data.set_value("career", "route_distance", service_route_distance)
 	data.set_value("career", "fuel", fuel_percent)
 	data.set_value("career", "weather", weather_mode)
 	data.set_value("career", "collisions", collision_count)
@@ -1002,6 +1005,7 @@ func _load_progress() -> void:
 	completed_stops = int(data.get_value("career", "stops", 0))
 	route_bonus = int(data.get_value("career", "route_bonus", 0))
 	distance_travelled = float(data.get_value("career", "distance", 0.0))
+	service_route_distance = float(data.get_value("career", "route_distance", 0.0))
 	fuel_percent = float(data.get_value("career", "fuel", 100.0))
 	weather_mode = int(data.get_value("career", "weather", 0))
 	collision_count = int(data.get_value("career", "collisions", 0))
