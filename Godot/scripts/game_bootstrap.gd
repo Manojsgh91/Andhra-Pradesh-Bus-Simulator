@@ -9,6 +9,7 @@ const STEERING_RATE := 0.78
 
 var bus: CharacterBody3D
 var bus_visual: Node3D
+var bus_destination_display: Label3D
 var camera: Camera3D
 var camera_label: Label
 var orbit_yaw := 0.0
@@ -411,13 +412,13 @@ func _add_bus_exterior_details() -> void:
 	_add_box(bus_visual, Vector3(0, 1.02, -3.62), Vector3(1.25, 0.28, 0.10), Color(0.10, 0.12, 0.13))
 	_add_box(bus_visual, Vector3(0, 0.72, -3.61), Vector3(1.9, 0.12, 0.12), Color(0.68, 0.70, 0.68))
 	_add_box(bus_visual, Vector3(0, 2.88, -3.12), Vector3(1.65, 0.30, 0.12), Color(0.025, 0.08, 0.10))
-	var destination := Label3D.new()
-	destination.text = "APSRTC  |  VIJAYAWADA"
-	destination.font_size = 22
-	destination.pixel_size = 0.009
-	destination.position = Vector3(0, 2.84, -3.20)
-	destination.modulate = Color(1.0, 0.82, 0.28)
-	bus_visual.add_child(destination)
+	bus_destination_display = Label3D.new()
+	bus_destination_display.text = "APSRTC  |  " + stop_names[current_stop_index]
+	bus_destination_display.font_size = 22
+	bus_destination_display.pixel_size = 0.009
+	bus_destination_display.position = Vector3(0, 2.84, -3.20)
+	bus_destination_display.modulate = Color(1.0, 0.82, 0.28)
+	bus_visual.add_child(bus_destination_display)
 	for side: float in [-1.0, 1.0]:
 		_add_box(bus_visual, Vector3(side * 1.28, 2.55, -2.65), Vector3(0.52, 0.10, 0.12), Color(0.18, 0.19, 0.20))
 		_add_box(bus_visual, Vector3(side * 1.48, 2.48, -2.62), Vector3(0.12, 0.48, 0.58), Color(0.045, 0.11, 0.14))
@@ -883,6 +884,8 @@ func _board_passengers() -> void:
 	current_stop_index += 1
 	if current_stop_index >= stop_names.size():
 		current_stop_index = 0
+	if bus_destination_display:
+		bus_destination_display.text = "APSRTC  |  " + stop_names[current_stop_index]
 	_update_hud()
 	_save_progress()
 
