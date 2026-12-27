@@ -37,6 +37,11 @@ var headlights_on := false
 var engine_rpm := 750.0
 var current_gear := 1
 var fuel_percent := 100.0
+var wallet_balance := 0
+var completed_stops := 0
+var save_label: Label
+var pause_overlay: ColorRect
+var game_paused := false
 var headlight_left: SpotLight3D
 var headlight_right: SpotLight3D
 var brake_lamps: Array[MeshInstance3D] = []
@@ -57,6 +62,7 @@ var stop_names := ["VIJAYAWADA", "GUNTUR", "TENALI", "ONGOLE"]
 
 func _ready() -> void:
 	_setup_input()
+	_load_progress()
 	_create_environment()
 	_create_road()
 	_create_roadside()
@@ -81,6 +87,8 @@ func _physics_process(delta: float) -> void:
 	var left := Input.is_action_pressed("steer_left") or left_pressed
 	var right := Input.is_action_pressed("steer_right") or right_pressed
 
+	if fuel_percent <= 0.0:
+		throttle = false
 	if handbraking:
 		speed = move_toward(speed, 0.0, BRAKE_POWER * 1.8 * delta)
 	elif reversing:
@@ -358,10 +366,13 @@ func _board_passengers() -> void:
 	var boarded := randi_range(3, 12)
 	passenger_count += boarded
 	fare_earned += boarded * 25
+	wallet_balance += boarded * 25
+	completed_stops += 1
 	current_stop_index += 1
 	if current_stop_index >= stop_names.size():
 		current_stop_index = 0
 	_update_hud()
+	_save_progress()
 
 
 func _create_waiting_passengers() -> void:
@@ -629,6 +640,22 @@ func _create_mobile_ui() -> void:
 	weather_label.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
 	weather_label.position = Vector2(screen.x - 190, 78)
 	layer.add_child(weather_label)
+	var save_button := _make_button("SAVE", 76, 42)
+	extra_row.add_child(save_button)
+	save_button.pressed.connect(_save_progress)
+	var refuel_button := _make_button("REFUEL", 88, 42)
+	extra_row.add_child(refuel_button)
+	refuel_button.pressed.connect(_refuel_bus)
+	save_label = Label.new()
+	save_label.text = "CAREER  |  STOPS: %d" % completed_stops
+	save_label.add_theme_font_size_override("font_size", 15)
+	save_label.add_theme_color_override("font_color", Color(0.95, 0.9, 0.72))
+	save_label.position = Vector2(22, 126)
+	layer.add_child(save_label)
+	var pause_button := _make_button("Ⅱ", 58, 48)
+	pause_button.position = Vector2(screen.x - 72, 82)
+	layer.add_child(pause_button)
+	pause_button.pressed.connect(_toggle_pause)
 	door_button = _make_button("DOOR", 82, 42)
 	extra_row.add_child(door_button)
 	door_button.pressed.connect(_toggle_passenger_door)
@@ -766,7 +793,7 @@ func _update_engine(delta: float, throttle: bool) -> void:
 			target_rpm += 350.0
 		engine_rpm = move_toward(engine_rpm, target_rpm, 2400.0 * delta)
 	if throttle and speed > 0.0:
-		fuel_percent = maxf(0.0, fuel_percent - 0.0018 * delta)
+		fuel_percent = maxf(0.0, fuel_percent - 0.012 * delta)
 
 
 func _update_hud() -> void:
@@ -777,7 +804,56 @@ func _update_hud() -> void:
 	if route_label:
 		route_label.text = "NEXT: %s  |  PASSENGERS: %d  |  FARE: ₹%d" % [stop_names[current_stop_index], passenger_count, fare_earned]
 	if engine_label:
-		engine_label.text = "GEAR %d  |  RPM %04d  |  FUEL %.1f%%" % [current_gear, int(engine_rpm), fuel_percent]
+		engine_label.text = "GEAR %d  |  RPM %04d  |  FUEL %.1f%%  |  CASH ₹%d" % [current_gear, int(engine_rpm), fuel_percent, wallet_balance]
+
+
+func _save_progress() -> void:
+	var data := ConfigFile.new()
+	data.set_value("career", "wallet", wallet_balance)
+	data.set_value("career", "fares", fare_earned)
+	data.set_value("career", "passengers", passenger_count)
+	data.set_value("career", "stops", completed_stops)
+	data.set_value("career", "distance", distance_travelled)
+	data.set_value("career", "fuel", fuel_percent)
+	data.set_value("career", "weather", weather_mode)
+	data.save("user://career_save.cfg")
+	if save_label:
+		save_label.text = "CAREER SAVED  |  STOPS: %d" % completed_stops
+
+
+func _load_progress() -> void:
+	var data := ConfigFile.new()
+	if data.load("user://career_save.cfg") != OK:
+		return
+	wallet_balance = int(data.get_value("career", "wallet", 0))
+	fare_earned = int(data.get_value("career", "fares", 0))
+	passenger_count = int(data.get_value("career", "passengers", 0))
+	completed_stops = int(data.get_value("career", "stops", 0))
+	distance_travelled = float(data.get_value("career", "distance", 0.0))
+	fuel_percent = float(data.get_value("career", "fuel", 100.0))
+	weather_mode = int(data.get_value("career", "weather", 0))
+	current_stop_index = completed_stops % stop_names.size()
+
+
+func _refuel_bus() -> void:
+	if absf(speed) > 0.8:
+		return
+	var fuel_needed := 100.0 - fuel_percent
+	var cost := int(ceil(fuel_needed * 2.0))
+	if wallet_balance >= cost:
+		wallet_balance -= cost
+		fuel_percent = 100.0
+		_update_hud()
+
+
+func _toggle_pause() -> void:
+	game_paused = not game_paused
+	get_tree().paused = game_paused
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		_save_progress()
 
 
 func _update_day_night(delta: float) -> void:
