@@ -36,5 +36,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Andhra-Pradesh-Bus-Simulator-APK
-          path: build/Android/AndhraPradeshBusSimulator.apk
+          path: Builds/Android/AndhraPradeshBusSimulator.apk
           if-no-files-found: error
