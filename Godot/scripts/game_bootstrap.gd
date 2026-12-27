@@ -19,6 +19,13 @@ var left_pressed := false
 var right_pressed := false
 var speed_label: Label
 var distance_label: Label
+var route_label: Label
+var passenger_count := 0
+var fare_earned := 0
+var stop_zone := false
+var stop_served := false
+var current_stop_index := 0
+var stop_names := ["VIJAYAWADA", "GUNTUR", "TENALI", "ONGOLE"]
 
 
 func _ready() -> void:
@@ -27,6 +34,7 @@ func _ready() -> void:
 	_create_road()
 	_create_roadside()
 	_create_bus()
+	_create_bus_stops()
 	_create_camera()
 	_create_mobile_ui()
 
@@ -62,6 +70,8 @@ func _physics_process(delta: float) -> void:
 	bus.move_and_slide()
 
 	distance_travelled += absf(speed) * delta
+	if stop_zone and not stop_served and speed < 0.8:
+		_board_passengers()
 	_update_camera(delta)
 	_update_hud()
 
@@ -154,10 +164,56 @@ func _create_roadside() -> void:
 			add_child(crown)
 
 
+func _create_bus_stops() -> void:
+	var positions := [-130.0, -350.0, -570.0]
+	for i in range(positions.size()):
+		var stop := Area3D.new()
+		stop.name = "BusStop_%d" % i
+		stop.position = Vector3(0, 1.4, positions[i])
+		var trigger := CollisionShape3D.new()
+		var trigger_shape := BoxShape3D.new()
+		trigger_shape.size = Vector3(ROAD_WIDTH - 1.0, 3.5, 16.0)
+		trigger.shape = trigger_shape
+		stop.add_child(trigger)
+		stop.body_entered.connect(_on_stop_body_entered)
+		stop.body_exited.connect(_on_stop_body_exited)
+		add_child(stop)
+		_add_box(self, Vector3(10.0, 0.12, positions[i]), Vector3(5.0, 0.24, 12.0), Color(0.55, 0.52, 0.43))
+		_add_box(self, Vector3(10.0, 2.5, positions[i]), Vector3(5.0, 0.16, 12.0), Color(0.12, 0.22, 0.28))
+		_add_box(self, Vector3(7.7, 1.3, positions[i] - 4.8), Vector3(0.18, 2.5, 0.18), Color(0.72, 0.72, 0.68))
+		_add_box(self, Vector3(12.3, 1.3, positions[i] - 4.8), Vector3(0.18, 2.5, 0.18), Color(0.72, 0.72, 0.68))
+		_add_box(self, Vector3(7.7, 1.3, positions[i] + 4.8), Vector3(0.18, 2.5, 0.18), Color(0.72, 0.72, 0.68))
+		_add_box(self, Vector3(12.3, 1.3, positions[i] + 4.8), Vector3(0.18, 2.5, 0.18), Color(0.72, 0.72, 0.68))
+		_add_box(self, Vector3(13.1, 1.6, positions[i]), Vector3(0.18, 3.2, 0.18), Color(0.18, 0.18, 0.16))
+		_add_box(self, Vector3(13.1, 3.25, positions[i]), Vector3(2.8, 0.8, 0.16), Color(0.78, 0.12, 0.08))
+
+
+func _on_stop_body_entered(body: Node3D) -> void:
+	if body == bus:
+		stop_zone = true
+
+
+func _on_stop_body_exited(body: Node3D) -> void:
+	if body == bus:
+		stop_zone = false
+
+
+func _board_passengers() -> void:
+	stop_served = true
+	var boarded := randi_range(3, 12)
+	passenger_count += boarded
+	fare_earned += boarded * 25
+	current_stop_index += 1
+	if current_stop_index >= stop_names.size():
+		current_stop_index = 0
+	stop_served = false
+	_update_hud()
+
+
 func _create_bus() -> void:
 	bus = CharacterBody3D.new()
 	bus.name = "PlayerBus"
-	bus.position = Vector3(0, 0.9, -4)
+	bus.position = Vector3(0, 0.15, -4)
 	add_child(bus)
 
 	var collision := CollisionShape3D.new()
@@ -257,6 +313,10 @@ func _create_mobile_ui() -> void:
 	distance_label.add_theme_font_size_override("font_size", 18)
 	distance_label.add_theme_color_override("font_color", Color.WHITE)
 	hud.add_child(distance_label)
+	route_label = Label.new()
+	route_label.add_theme_font_size_override("font_size", 18)
+	route_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
+	hud.add_child(route_label)
 	_update_hud()
 
 
@@ -315,3 +375,5 @@ func _update_hud() -> void:
 		speed_label.text = "SPEED  %03d km/h" % int(round(speed * 3.6))
 	if distance_label:
 		distance_label.text = "DISTANCE  %.2f km" % (distance_travelled / 1000.0)
+	if route_label:
+		route_label.text = "NEXT: %s  |  PASSENGERS: %d  |  FARE: ₹%d" % [stop_names[current_stop_index], passenger_count, fare_earned]
