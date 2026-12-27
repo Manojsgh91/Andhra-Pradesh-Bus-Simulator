@@ -49,6 +49,9 @@ var stop_passenger_groups: Array = []
 var world_environment: Environment
 var sun_light: DirectionalLight3D
 var day_cycle_time := 0.0
+var weather_mode := 0
+var weather_label: Label
+var rain_particles: GPUParticles3D
 var stop_names := ["VIJAYAWADA", "GUNTUR", "TENALI", "ONGOLE"]
 
 
@@ -57,6 +60,7 @@ func _ready() -> void:
 	_create_environment()
 	_create_road()
 	_create_roadside()
+	_create_weather()
 	_create_settlement()
 	_create_bus()
 	_create_bus_stops()
@@ -113,6 +117,7 @@ func _physics_process(delta: float) -> void:
 	distance_travelled += absf(speed) * delta
 	_update_engine(delta, throttle)
 	_update_day_night(delta)
+	_update_weather()
 	_update_indicators()
 	if stop_zone and not stop_served and speed < 0.8 and door_open:
 		_board_passengers()
@@ -190,6 +195,13 @@ func _create_road() -> void:
 	_add_box(self, Vector3(ROAD_WIDTH * 0.5 - 0.18, 0.045, -ROAD_LENGTH * 0.5), Vector3(0.12, 0.025, ROAD_LENGTH), Color(0.92, 0.88, 0.72))
 	for z in range(-20, -int(ROAD_LENGTH), -12):
 		_add_box(self, Vector3(0, 0.05, float(z)), Vector3(0.16, 0.025, 5.0), Color(0.92, 0.88, 0.72))
+	# Collision rails keep the coach on the carriageway without obstructing the view.
+	_add_static_box(self, Vector3(-ROAD_WIDTH * 0.5 - 0.45, 0.55, -ROAD_LENGTH * 0.5), Vector3(0.35, 1.1, ROAD_LENGTH), Color(0.48, 0.49, 0.48))
+	_add_static_box(self, Vector3(ROAD_WIDTH * 0.5 + 0.45, 0.55, -ROAD_LENGTH * 0.5), Vector3(0.35, 1.1, ROAD_LENGTH), Color(0.48, 0.49, 0.48))
+	# Dashed lane dividers for a two-lane Indian highway.
+	for z in range(-24, -int(ROAD_LENGTH), -18):
+		_add_box(self, Vector3(-ROAD_WIDTH * 0.25, 0.052, float(z)), Vector3(0.10, 0.025, 7.0), Color(0.88, 0.84, 0.68))
+		_add_box(self, Vector3(ROAD_WIDTH * 0.25, 0.052, float(z)), Vector3(0.10, 0.025, 7.0), Color(0.88, 0.84, 0.68))
 
 
 func _create_roadside() -> void:
@@ -212,6 +224,51 @@ func _create_roadside() -> void:
 			crown_mat.roughness = 1.0
 			crown.material_override = crown_mat
 			add_child(crown)
+
+
+func _create_weather() -> void:
+	rain_particles = GPUParticles3D.new()
+	rain_particles.name = "RainParticles"
+	rain_particles.amount = 420
+	rain_particles.lifetime = 1.5
+	rain_particles.emitting = false
+	rain_particles.position = Vector3(0, 8, -5)
+	var process := ParticleProcessMaterial.new()
+	process.direction = Vector3(0.05, -1.0, 0.0)
+	process.initial_velocity_min = 17.0
+	process.initial_velocity_max = 23.0
+	process.gravity = Vector3(0, -3.0, 0)
+	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	process.emission_box_extents = Vector3(13, 4, 24)
+	rain_particles.process_material = process
+	var rain_mesh := BoxMesh.new()
+	rain_mesh.size = Vector3(0.018, 0.42, 0.018)
+	var rain_material := StandardMaterial3D.new()
+	rain_material.albedo_color = Color(0.65, 0.78, 0.9, 0.72)
+	rain_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rain_mesh.material = rain_material
+	rain_particles.draw_pass_1 = rain_mesh
+	add_child(rain_particles)
+
+
+func _cycle_weather() -> void:
+	weather_mode = (weather_mode + 1) % 3
+	if weather_label:
+		weather_label.text = ["WEATHER: CLEAR", "WEATHER: RAIN", "WEATHER: FOG"][weather_mode]
+	_update_weather()
+
+
+func _update_weather() -> void:
+	if not world_environment:
+		return
+	world_environment.fog_enabled = weather_mode == 2
+	if weather_mode == 2:
+		world_environment.fog_light_color = Color(0.68, 0.74, 0.78)
+		world_environment.fog_density = 0.012
+	if rain_particles:
+		rain_particles.emitting = weather_mode == 1
+	if weather_mode == 1:
+		world_environment.ambient_light_energy = minf(world_environment.ambient_light_energy, 0.42)
 
 
 func _create_settlement() -> void:
@@ -561,6 +618,15 @@ func _create_mobile_ui() -> void:
 	var light_button := _make_button("LIGHTS", 82, 42)
 	extra_row.add_child(light_button)
 	light_button.pressed.connect(_toggle_headlights)
+	var weather_button := _make_button("WEATHER", 104, 42)
+	extra_row.add_child(weather_button)
+	weather_button.pressed.connect(_cycle_weather)
+	weather_label = Label.new()
+	weather_label.text = "WEATHER: CLEAR"
+	weather_label.add_theme_font_size_override("font_size", 14)
+	weather_label.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
+	weather_label.position = Vector2(screen.x - 190, 78)
+	layer.add_child(weather_label)
 	door_button = _make_button("DOOR", 82, 42)
 	extra_row.add_child(door_button)
 	door_button.pressed.connect(_toggle_passenger_door)
