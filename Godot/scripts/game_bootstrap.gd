@@ -1113,6 +1113,8 @@ func _update_camera(delta: float) -> void:
 			follow_speed = 9.0
 	var target := bus.global_position + bus.global_transform.basis * offset
 	var look_target := bus.global_position + bus.global_transform.basis * look_offset
+	var road_vibration := sin(Time.get_ticks_msec() * 0.035) * clampf(absf(speed) / MAX_SPEED, 0.0, 1.0) * 0.035
+	target.y += road_vibration
 	camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-follow_speed * delta))
 	camera.look_at(look_target, camera_up)
 	if camera_label:
@@ -1449,9 +1451,10 @@ func _fill_engine_audio() -> void:
 	var available := engine_playback.get_frames_available()
 	var sample_rate := 22050.0
 	for i in range(available):
-		var engine_frequency := 27.0 + engine_rpm / 92.0
+		# Diesel firing pulses with audible mid-range harmonics for phone speakers.
+		var engine_frequency := 48.0 + engine_rpm / 36.0
 		audio_phase = fmod(audio_phase + TAU * engine_frequency / sample_rate, TAU)
-		var engine_sample := sin(audio_phase) * 0.085 + sin(audio_phase * 2.0) * 0.038 + sin(audio_phase * 3.0) * 0.016
+		var engine_sample := sin(audio_phase) * 0.075 + sin(audio_phase * 2.0) * 0.052 + sin(audio_phase * 3.0) * 0.026 + sin(audio_phase * 5.0) * 0.012
 		var sample := engine_sample
 		if horn_active:
 			var horn_phase := audio_phase * (445.0 / engine_frequency)
