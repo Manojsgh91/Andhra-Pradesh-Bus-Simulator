@@ -1,6 +1,6 @@
 extends Node3D
 
-const ROAD_LENGTH := 2000.0
+const ROAD_LENGTH := 2300.0
 const ROAD_WIDTH := 14.0
 const MAX_SPEED := 22.2 # 80 km/h service-bus speed limit
 const ACCELERATION := 8.0
@@ -70,13 +70,17 @@ var door_button: Button
 var stop_passenger_groups: Array = []
 var onboard_passenger_nodes: Array[Node3D] = []
 var bus_wheels: Array[MeshInstance3D] = []
+var bus_livery_parts: Array[MeshInstance3D] = []
+var bus_livery_index := 0
+var bus_livery_names := ["APSRTC RED", "COASTAL BLUE", "GOLD EXPRESS", "GREEN HIGHWAY"]
+var bus_livery_colors: Array[Color] = [Color(0.78, 0.08, 0.055), Color(0.04, 0.24, 0.62), Color(0.86, 0.52, 0.06), Color(0.05, 0.40, 0.22)]
 var world_environment: Environment
 var sun_light: DirectionalLight3D
 var day_cycle_time := 0.0
 var weather_mode := 0
 var weather_label: Label
 var rain_particles: GPUParticles3D
-var stop_names := ["VIJAYAWADA", "GUNTUR", "TENALI", "ONGOLE", "CHIRALA", "BAPATLA", "PONNUR", "MANGALAGIRI"]
+var stop_names := ["VIJAYAWADA", "GUNTUR", "TENALI", "ONGOLE", "CHIRALA", "BAPATLA", "PONNUR", "MANGALAGIRI", "NUZVID"]
 
 
 func _ready() -> void:
@@ -91,6 +95,7 @@ func _ready() -> void:
 	_create_fuel_stations()
 	_create_bus()
 	_create_bus_stops()
+	_create_nuzvid_bus_terminal()
 	_create_waiting_passengers()
 	_create_traffic()
 	_create_camera()
@@ -453,7 +458,7 @@ func _is_at_fuel_station() -> bool:
 
 
 func _create_bus_stops() -> void:
-	var positions := [-130.0, -350.0, -570.0, -790.0, -1010.0, -1230.0, -1450.0, -1670.0]
+	var positions := [-130.0, -350.0, -570.0, -790.0, -1010.0, -1230.0, -1450.0, -1670.0, -1890.0]
 	for i in range(positions.size()):
 		var stop := Area3D.new()
 		stop.name = "BusStop_%d" % i
@@ -474,6 +479,87 @@ func _create_bus_stops() -> void:
 		_add_box(self, Vector3(12.3, 1.3, positions[i] + 4.8), Vector3(0.18, 2.5, 0.18), Color(0.72, 0.72, 0.68))
 		_add_box(self, Vector3(13.1, 1.6, positions[i]), Vector3(0.18, 3.2, 0.18), Color(0.18, 0.18, 0.16))
 		_add_box(self, Vector3(13.1, 3.25, positions[i]), Vector3(2.8, 0.8, 0.16), Color(0.78, 0.12, 0.08))
+		var stop_sign := Label3D.new()
+		stop_sign.text = stop_names[i] + " BUS STOP"
+		stop_sign.font_size = 30
+		stop_sign.pixel_size = 0.012
+		stop_sign.position = Vector3(13.1, 3.3, positions[i] - 0.08)
+		stop_sign.modulate = Color(1.0, 0.94, 0.78)
+		add_child(stop_sign)
+
+
+
+func _create_nuzvid_bus_terminal() -> void:
+	# Large roadside terminal with a forecourt, covered platforms, ticket office and destination signage.
+	var terminal := Node3D.new()
+	terminal.name = "NuzvidMajorBusStation"
+	terminal.position = Vector3(20.0, 0.0, -1890.0)
+	add_child(terminal)
+	_add_box(terminal, Vector3(0, 0.10, 0), Vector3(42.0, 0.20, 52.0), Color(0.30, 0.32, 0.31))
+	_add_box(terminal, Vector3(-2.0, 0.16, 17.0), Vector3(34.0, 0.12, 15.0), Color(0.18, 0.19, 0.19))
+	# Main terminal building and entrance canopy.
+	_add_box(terminal, Vector3(0, 3.0, -18.0), Vector3(28.0, 6.0, 12.0), Color(0.82, 0.78, 0.66))
+	_add_box(terminal, Vector3(0, 6.2, -18.0), Vector3(29.0, 0.45, 13.0), Color(0.72, 0.10, 0.07))
+	_add_box(terminal, Vector3(0, 2.0, -11.2), Vector3(20.0, 0.35, 5.0), Color(0.72, 0.10, 0.07))
+	for x: float in [-9.0, -3.0, 3.0, 9.0]:
+		_add_box(terminal, Vector3(x, 1.65, -9.2), Vector3(0.45, 3.3, 0.45), Color(0.88, 0.84, 0.72))
+	for x: float in [-8.0, 0.0, 8.0]:
+		_add_box(terminal, Vector3(x, 2.0, -24.15), Vector3(3.8, 2.6, 0.18), Color(0.06, 0.19, 0.25))
+	var main_sign := Label3D.new()
+	main_sign.text = "NUZVID BUS STATION"
+	main_sign.font_size = 64
+	main_sign.pixel_size = 0.012
+	main_sign.position = Vector3(0, 5.15, -11.0)
+	main_sign.modulate = Color(1.0, 0.95, 0.72)
+	terminal.add_child(main_sign)
+	var entry_sign := Label3D.new()
+	entry_sign.text = "ENTRANCE  |  PLATFORM 1-6"
+	entry_sign.font_size = 30
+	entry_sign.pixel_size = 0.014
+	entry_sign.position = Vector3(0, 4.1, 7.0)
+	entry_sign.modulate = Color(1.0, 0.94, 0.75)
+	terminal.add_child(entry_sign)
+	# Six bus bays, numbered platform boards, covered roofs and benches.
+	for bay in range(6):
+		var bay_x := -15.0 + float(bay) * 6.0
+		_add_box(terminal, Vector3(bay_x, 0.20, 4.0), Vector3(5.4, 0.16, 22.0), Color(0.43, 0.44, 0.42))
+		_add_box(terminal, Vector3(bay_x, 4.0, 3.0), Vector3(5.6, 0.28, 20.0), Color(0.72, 0.10, 0.07))
+		for z: float in [-5.5, 11.5]:
+			_add_box(terminal, Vector3(bay_x - 2.45, 2.0, z), Vector3(0.22, 4.0, 0.22), Color(0.78, 0.77, 0.69))
+			_add_box(terminal, Vector3(bay_x + 2.45, 2.0, z), Vector3(0.22, 4.0, 0.22), Color(0.78, 0.77, 0.69))
+		var bay_sign := Label3D.new()
+		bay_sign.text = "PLATFORM %d" % (bay + 1)
+		bay_sign.font_size = 26
+		bay_sign.pixel_size = 0.014
+		bay_sign.position = Vector3(bay_x, 3.35, 13.4)
+		bay_sign.modulate = Color(1.0, 0.94, 0.72)
+		terminal.add_child(bay_sign)
+		_add_box(terminal, Vector3(bay_x, 0.72, -4.2), Vector3(2.8, 0.18, 0.55), Color(0.12, 0.16, 0.18))
+		_add_box(terminal, Vector3(bay_x, 1.25, -4.42), Vector3(2.8, 0.85, 0.16), Color(0.15, 0.22, 0.25))
+	# Ticket counter, information board, lamps and a landscaped entrance edge.
+	_add_box(terminal, Vector3(-10.0, 1.45, -17.0), Vector3(6.0, 2.6, 3.2), Color(0.70, 0.62, 0.48))
+	var ticket_sign := Label3D.new()
+	ticket_sign.text = "TICKETS  |  ENQUIRY"
+	ticket_sign.font_size = 24
+	ticket_sign.pixel_size = 0.014
+	ticket_sign.position = Vector3(-10.0, 3.0, -15.2)
+	ticket_sign.modulate = Color(1.0, 0.94, 0.75)
+	terminal.add_child(ticket_sign)
+	for x: float in [-19.0, 19.0]:
+		_add_box(terminal, Vector3(x, 3.4, 20.0), Vector3(0.28, 6.8, 0.28), Color(0.22, 0.23, 0.24))
+		var lamp := OmniLight3D.new()
+		lamp.position = Vector3(x, 6.5, 20.0)
+		lamp.light_color = Color(1.0, 0.82, 0.58)
+		lamp.light_energy = 1.2
+		lamp.omni_range = 15.0
+		terminal.add_child(lamp)
+	var road_board := Label3D.new()
+	road_board.text = "NUZVID  ->  BUS STATION"
+	road_board.font_size = 38
+	road_board.pixel_size = 0.014
+	road_board.position = Vector3(13.0, 5.2, -1860.0)
+	road_board.modulate = Color(1.0, 0.95, 0.72)
+	add_child(road_board)
 
 
 func _on_stop_body_entered(body: Node3D) -> void:
@@ -547,7 +633,7 @@ func _spawn_onboard_passengers(boarded: int) -> void:
 
 
 func _create_waiting_passengers() -> void:
-	var positions := [-130.0, -350.0, -570.0, -790.0, -1010.0, -1230.0, -1450.0, -1670.0]
+	var positions := [-130.0, -350.0, -570.0, -790.0, -1010.0, -1230.0, -1450.0, -1670.0, -1890.0]
 	var shirt_colors: Array[Color] = [Color(0.12, 0.35, 0.72), Color(0.72, 0.18, 0.12), Color(0.12, 0.48, 0.28), Color(0.72, 0.55, 0.12)]
 	for stop_index in range(positions.size()):
 		var group: Array[Node3D] = []
@@ -664,6 +750,11 @@ func _create_bus() -> void:
 	# Exterior details to make the placeholder coach read more clearly as an Indian bus.
 	_add_box(bus_visual, Vector3(0, 2.68, 0.0), Vector3(2.38, 0.12, 7.12), Color(0.88, 0.84, 0.72))
 	_add_box(bus_visual, Vector3(0, 1.08, 0.0), Vector3(2.39, 0.16, 7.08), Color(0.96, 0.72, 0.08))
+	# Replaceable livery stripes sit over the coach body and update from the skin selector.
+	for side: float in [-1.0, 1.0]:
+		bus_livery_parts.append(_add_box(bus_visual, Vector3(side * 1.205, 1.22, 0.0), Vector3(0.055, 0.48, 6.85), bus_livery_colors[bus_livery_index]))
+	bus_livery_parts.append(_add_box(bus_visual, Vector3(0, 1.82, -3.57), Vector3(1.65, 0.12, 0.055), bus_livery_colors[bus_livery_index]))
+	_apply_bus_livery()
 	_add_box(bus_visual, Vector3(0, 2.35, -3.02), Vector3(2.02, 0.82, 0.07), Color(0.055, 0.12, 0.17))
 	_add_box(bus_visual, Vector3(0, 2.38, 3.02), Vector3(2.02, 0.72, 0.07), Color(0.055, 0.12, 0.17))
 	for side: float in [-1.0, 1.0]:
@@ -875,6 +966,10 @@ func _create_mobile_ui() -> void:
 	save_button.custom_minimum_size = Vector2(78, 34)
 	extra_row.add_child(save_button)
 	save_button.pressed.connect(_save_progress)
+	var skin_button := _make_button("BUS SKIN", 94, 42)
+	skin_button.custom_minimum_size = Vector2(88, 34)
+	extra_row.add_child(skin_button)
+	skin_button.pressed.connect(_cycle_bus_livery)
 	var refuel_button := _make_button("REFUEL", 88, 42)
 	refuel_button.custom_minimum_size = Vector2(78, 34)
 	extra_row.add_child(refuel_button)
@@ -1058,6 +1153,23 @@ func _panel_style() -> StyleBoxFlat:
 	return style
 
 
+
+func _cycle_bus_livery() -> void:
+	bus_livery_index = (bus_livery_index + 1) % bus_livery_colors.size()
+	_apply_bus_livery()
+	if save_label:
+		save_label.text = "BUS SKIN: " + bus_livery_names[bus_livery_index]
+
+
+func _apply_bus_livery() -> void:
+	for part in bus_livery_parts:
+		if is_instance_valid(part):
+			var material := StandardMaterial3D.new()
+			material.albedo_color = bus_livery_colors[bus_livery_index]
+			material.roughness = 0.72
+			part.material_override = material
+
+
 func _add_box(parent: Node, location: Vector3, dimensions: Vector3, color: Color) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
@@ -1097,7 +1209,7 @@ func _update_hud() -> void:
 	if engine_label:
 		engine_label.text = "GEAR %d  |  RPM %04d  |  FUEL %.1f%%  |  CASH ₹%d" % [current_gear, int(engine_rpm), fuel_percent, wallet_balance]
 	if save_label and not game_paused:
-		save_label.text = "ROUTE %d/8  |  MISSION STOPS %d/%d" % [current_stop_index + 1, completed_stops % mission_target_stops, mission_target_stops]
+		save_label.text = "ROUTE %d/%d  |  MISSION STOPS %d/%d" % [current_stop_index + 1, stop_names.size(), completed_stops % mission_target_stops, mission_target_stops]
 
 
 func _save_progress() -> void:
