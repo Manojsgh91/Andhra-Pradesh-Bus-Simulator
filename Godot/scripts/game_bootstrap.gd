@@ -1148,6 +1148,33 @@ func _create_bus() -> void:
 			bus_visual.add_child(wheel)
 			bus_wheels.append(wheel)
 
+			# Metallic outer hub and six lug details on each coach wheel.
+			var hub := MeshInstance3D.new()
+			var hub_mesh := CylinderMesh.new()
+			hub_mesh.top_radius = 0.235
+			hub_mesh.bottom_radius = 0.235
+			hub_mesh.height = 0.075
+			hub.mesh = hub_mesh
+			hub.rotation.z = PI * 0.5
+			hub.position = Vector3(side * 1.375, 0.58, z)
+			var hub_material := StandardMaterial3D.new()
+			hub_material.albedo_color = Color(0.62, 0.65, 0.68)
+			hub_material.metallic = 0.82
+			hub_material.roughness = 0.28
+			hub.material_override = hub_material
+			bus_visual.add_child(hub)
+			bus_wheels.append(hub)
+			for lug_index in range(6):
+				var lug_angle := TAU * float(lug_index) / 6.0
+				var lug := MeshInstance3D.new()
+				var lug_mesh := SphereMesh.new()
+				lug_mesh.radius = 0.035
+				lug_mesh.height = 0.07
+				lug.mesh = lug_mesh
+				lug.position = Vector3(side * 1.425, 0.58 + cos(lug_angle) * 0.15, z + sin(lug_angle) * 0.15)
+				lug.material_override = hub_material
+				bus_visual.add_child(lug)
+
 	_add_bus_exterior_details()
 	headlight_left = _make_headlight(Vector3(-0.72, 1.65, -3.4))
 	headlight_right = _make_headlight(Vector3(0.72, 1.65, -3.4))
