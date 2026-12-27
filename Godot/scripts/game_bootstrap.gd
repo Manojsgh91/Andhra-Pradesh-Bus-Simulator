@@ -57,6 +57,10 @@ var mission_complete := false
 var collision_cooldown := 0.0
 var horn_time := 0.0
 var horn_label: Label
+var passenger_dialogue_label: Label
+var passenger_dialogue_timer := 0.0
+var ambient_dialogue_timer := 18.0
+var dialogue_index := 0
 var road_signs: Array[Node3D] = []
 var fuel_station_zones: Array[Vector3] = []
 var refuel_status_label: Label
@@ -114,8 +118,17 @@ func _ready() -> void:
 	_create_mobile_ui()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_fill_engine_audio()
+	if passenger_dialogue_timer > 0.0:
+		passenger_dialogue_timer = maxf(0.0, passenger_dialogue_timer - delta)
+		if passenger_dialogue_timer == 0.0 and passenger_dialogue_label:
+			passenger_dialogue_label.text = ""
+	if game_started and not game_paused and passenger_count > 0:
+		ambient_dialogue_timer -= delta
+		if ambient_dialogue_timer <= 0.0:
+			ambient_dialogue_timer = randf_range(24.0, 42.0)
+			_show_ambient_passenger_conversation()
 
 
 func _input(event: InputEvent) -> void:
@@ -770,6 +783,7 @@ func _board_passengers() -> void:
 			passenger.visible = false
 	var boarded := randi_range(3, 12)
 	passenger_count += boarded
+	_show_boarding_conversation(boarded)
 	_spawn_onboard_passengers(boarded)
 	fare_earned += boarded * 25
 	wallet_balance += boarded * 25
@@ -784,6 +798,39 @@ func _board_passengers() -> void:
 		current_stop_index = 0
 	_update_hud()
 	_save_progress()
+
+
+
+func _show_boarding_conversation(boarded: int) -> void:
+	var destination := stop_names[(current_stop_index + 1) % stop_names.size()]
+	var lines := [
+		"ప్రయాణికుడు: అన్నా, %s బస్సు వెళ్తుందా?\nకండక్టర్: అవును, ఎక్కండి. టికెట్ ₹25." % destination,
+		"Passenger: Does this bus stop at %s?\nConductor: Yes, please board. Fare is ₹25." % destination,
+		"ప్రయాణికుడు: రెండు టికెట్లు ఇవ్వండి.\nకండక్టర్: ఇదిగోండి. జాగ్రత్తగా కూర్చోండి.",
+		"Passenger: Is there space for my luggage?\nConductor: Yes, place it on the rack safely."
+	]
+	_show_passenger_dialogue(lines[dialogue_index % lines.size()])
+	dialogue_index += 1
+	if horn_label:
+		horn_label.text = "%d PASSENGERS BOARDED" % boarded
+		horn_time = 2.0
+
+
+func _show_ambient_passenger_conversation() -> void:
+	var lines := [
+		"ప్రయాణికుడు 1: విజయవాడలో దిగుతారా?\nప్రయాణికుడు 2: అవును, అక్కడి నుంచి గుంటూరు వెళ్తాను.",
+		"Passenger 1: The countryside looks beautiful today.\nPassenger 2: Yes, this route is lovely.",
+		"ప్రయాణికుడు: కిటికీ కొంచెం తెరవగలరా?\nమరొకరు: తప్పకుండా.",
+		"Passenger 1: How long to the next bus station?\nPassenger 2: It should not be much longer."
+	]
+	_show_passenger_dialogue(lines[dialogue_index % lines.size()])
+	dialogue_index += 1
+
+
+func _show_passenger_dialogue(line: String) -> void:
+	if passenger_dialogue_label:
+		passenger_dialogue_label.text = line
+		passenger_dialogue_timer = 6.5
 
 
 func _spawn_onboard_passengers(boarded: int) -> void:
@@ -1235,6 +1282,18 @@ func _create_mobile_ui() -> void:
 	engine_label.add_theme_color_override("font_color", Color(0.85, 0.93, 1.0))
 	hud.add_child(engine_label)
 	_create_menu_overlay(layer, screen)
+	passenger_dialogue_label = Label.new()
+	passenger_dialogue_label.position = Vector2(maxf(370.0, screen.x * 0.5 - 250.0), 92.0)
+	passenger_dialogue_label.size = Vector2(minf(500.0, screen.x - 390.0), 66.0)
+	passenger_dialogue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	passenger_dialogue_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	passenger_dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	passenger_dialogue_label.add_theme_font_size_override("font_size", 16)
+	passenger_dialogue_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.76))
+	passenger_dialogue_label.add_theme_color_override("font_shadow_color", Color(0.02, 0.03, 0.04, 0.95))
+	passenger_dialogue_label.add_theme_constant_override("shadow_offset_x", 2)
+	passenger_dialogue_label.add_theme_constant_override("shadow_offset_y", 2)
+	layer.add_child(passenger_dialogue_label)
 	_update_hud()
 
 
