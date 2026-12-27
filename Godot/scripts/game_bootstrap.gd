@@ -217,6 +217,13 @@ func _create_environment() -> void:
 	environment.ambient_light_color = Color(0.72, 0.78, 0.86)
 	environment.ambient_light_energy = 0.65
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.32
+	environment.glow_bloom = 0.08
+	environment.adjustment_enabled = true
+	environment.adjustment_brightness = 1.03
+	environment.adjustment_contrast = 1.08
+	environment.adjustment_saturation = 1.12
 	world.environment = environment
 	add_child(world)
 
@@ -841,7 +848,9 @@ func _create_bus() -> void:
 	bus_visual = Node3D.new()
 	bus.add_child(bus_visual)
 	# Lower coach body and an open, framed upper cabin so cockpit camera has a clear view.
-	_add_box(bus_visual, Vector3(0, 0.88, 0), Vector3(2.35, 1.55, 7.0), bus_livery_colors[bus_livery_index])
+	var main_body := _add_box(bus_visual, Vector3(0, 0.88, 0), Vector3(2.35, 1.55, 7.0), bus_livery_colors[bus_livery_index])
+	main_body.material_override.roughness = 0.38
+	main_body.material_override.metallic = 0.12
 	_add_box(bus_visual, Vector3(0, 2.72, 0), Vector3(2.35, 0.18, 7.0), Color(0.86, 0.82, 0.72))
 	for side: float in [-1.0, 1.0]:
 		for pillar_z: float in [-3.0, -1.45, 0.0, 1.45, 3.0]:
