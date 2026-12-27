@@ -1,4 +1,4 @@
-name: Godot Android Beta Script Error Guard
+name: Godot Android Final Wiper Camera Beta
 
 on:
   workflow_dispatch:
