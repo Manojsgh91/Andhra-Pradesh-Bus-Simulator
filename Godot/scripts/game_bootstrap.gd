@@ -10,6 +10,15 @@ const STEERING_RATE := 0.78
 var bus: CharacterBody3D
 var bus_visual: Node3D
 var camera: Camera3D
+var camera_label: Label
+var orbit_yaw := 0.0
+var orbit_pitch := 0.34
+var wipers_on := false
+var wiper_nodes: Array[Node3D] = []
+var engine_audio: AudioStreamPlayer
+var engine_playback: AudioStreamGeneratorPlayback
+var audio_phase := 0.0
+var horn_active := false
 var roadside_lamps: Array[OmniLight3D] = []
 var camera_mode := 0
 var speed := 0.0
@@ -96,12 +105,29 @@ func _ready() -> void:
 	_create_highway_landmarks()
 	_create_fuel_stations()
 	_create_bus()
+	_setup_audio()
 	_create_bus_stops()
 	_create_nuzvid_bus_terminal()
 	_create_waiting_passengers()
 	_create_traffic()
 	_create_camera()
 	_create_mobile_ui()
+
+
+func _process(_delta: float) -> void:
+	_fill_engine_audio()
+
+
+func _input(event: InputEvent) -> void:
+	# Drag in the open centre of the screen to orbit the exterior 360-degree camera.
+	if camera_mode == 0 and event is InputEventScreenDrag:
+		var screen_size := get_viewport().get_visible_rect().size
+		if event.position.x > 185.0 and event.position.x < screen_size.x - 220.0 and event.position.y < screen_size.y - 145.0:
+			orbit_yaw -= event.relative.x * 0.008
+			orbit_pitch = clampf(orbit_pitch + event.relative.y * 0.004, -0.12, 1.05)
+	elif camera_mode == 0 and event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		orbit_yaw -= event.relative.x * 0.006
+		orbit_pitch = clampf(orbit_pitch + event.relative.y * 0.003, -0.12, 1.05)
 
 
 func _physics_process(delta: float) -> void:
@@ -163,6 +189,7 @@ func _physics_process(delta: float) -> void:
 	_update_traffic(delta)
 	_check_traffic_collision(delta)
 	_update_camera(delta)
+	_update_wipers(delta)
 	_update_horn(delta)
 	_update_hud()
 
@@ -540,7 +567,12 @@ func _update_horn(delta: float) -> void:
 			horn_label.text = ""
 
 
+func _stop_horn() -> void:
+	horn_active = false
+
+
 func _honk() -> void:
+	horn_active = true
 	if horn_label:
 		horn_label.text = "HORN!"
 		horn_time = 0.8
@@ -934,6 +966,13 @@ func _create_bus() -> void:
 	front_windscreen.material_override = front_glass_material
 	var rear_windscreen := _add_box(bus_visual, Vector3(0, 2.38, 3.02), Vector3(2.02, 0.72, 0.07), Color(0.20, 0.43, 0.54, 0.32))
 	rear_windscreen.material_override = front_glass_material
+	for wiper_x: float in [-0.48, 0.48]:
+		var wiper_pivot := Node3D.new()
+		wiper_pivot.position = Vector3(wiper_x, 1.98, -3.12)
+		bus_visual.add_child(wiper_pivot)
+		var blade := _add_box(wiper_pivot, Vector3(0.30 if wiper_x < 0.0 else -0.30, 0.0, 0.0), Vector3(0.66, 0.035, 0.045), Color(0.025, 0.03, 0.035))
+		blade.material_override.roughness = 0.3
+		wiper_nodes.append(wiper_pivot)
 	for side: float in [-1.0, 1.0]:
 		_add_box(bus_visual, Vector3(side * 1.205, 1.65, 0.0), Vector3(0.045, 0.045, 6.6), Color(0.94, 0.88, 0.72))
 	_add_box(bus_visual, Vector3(0, 2.76, 0), Vector3(0.72, 0.08, 1.1), Color(0.72, 0.12, 0.08))
@@ -1040,31 +1079,52 @@ func _create_camera() -> void:
 	camera = Camera3D.new()
 	camera.current = true
 	camera.fov = 72.0
+	camera.near = 0.08
+	camera.far = 1800.0
 	add_child(camera)
-	camera.global_position = Vector3(0, 5.4, 8.5)
+	camera.global_position = bus.global_position + Vector3(0, 5.4, 10.5)
 	camera.look_at(bus.global_position + Vector3(0, 1.2, -3.0), Vector3.UP)
 
 
 func _update_camera(delta: float) -> void:
-	var offset := Vector3(0, 4.8, 10.5)
-	var look_offset := Vector3(0, 1.6, -5.0)
-	var follow_speed := 4.0
+	var offset := Vector3(sin(orbit_yaw) * 10.5, 3.0 + orbit_pitch * 4.0, cos(orbit_yaw) * 10.5)
+	var look_offset := Vector3(0, 1.55, -5.0)
+	var follow_speed := 5.0
+	var camera_up := Vector3.UP
 	match camera_mode:
 		1:
-			offset = Vector3(0, 3.0, 6.4)
-			look_offset = Vector3(0, 1.6, -7.0)
+			# Close rear chase view.
+			offset = Vector3(0, 2.9, 6.2)
+			look_offset = Vector3(0, 1.55, -8.0)
 		2:
-			# Driver eye point inside the right-hand-drive cockpit.
-			offset = Vector3(0.58, 2.15, -1.65)
-			look_offset = Vector3(0.58, 2.0, -22.0)
-			follow_speed = 12.0
+			# Right-hand-drive driver's eye, just behind the dashboard.
+			offset = Vector3(0.58, 2.12, -1.78)
+			look_offset = Vector3(0.58, 2.05, -28.0)
+			follow_speed = 16.0
 		3:
-			# Exterior front-facing view looking back at the coach.
-			offset = Vector3(0, 3.2, -10.0)
-			look_offset = Vector3(0, 1.8, 1.0)
+			# Front camera faces the bus, looking back towards its grille.
+			offset = Vector3(0, 3.0, -11.5)
+			look_offset = Vector3(0, 1.45, 1.0)
+		4:
+			# Overhead map-like view. A horizontal up vector avoids camera roll.
+			offset = Vector3(0, 25.0, 0.05)
+			look_offset = Vector3(0, 0.0, -0.1)
+			camera_up = Vector3(0, 0, -1)
+			follow_speed = 9.0
 	var target := bus.global_position + bus.global_transform.basis * offset
+	var look_target := bus.global_position + bus.global_transform.basis * look_offset
 	camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-follow_speed * delta))
-	camera.look_at(bus.global_position + bus.global_transform.basis * look_offset, Vector3.UP)
+	camera.look_at(look_target, camera_up)
+	if camera_label:
+		var names := ["360 ORBIT", "REAR CHASE", "DRIVER VIEW", "FRONT VIEW", "TOP VIEW"]
+		camera_label.text = names[camera_mode]
+
+
+func _cycle_camera() -> void:
+	camera_mode = (camera_mode + 1) % 5
+	if camera_mode != 0:
+		orbit_yaw = 0.0
+		orbit_pitch = 0.34
 
 
 func _create_mobile_ui() -> void:
@@ -1072,101 +1132,86 @@ func _create_mobile_ui() -> void:
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
 	var screen := get_viewport().get_visible_rect().size
-	# TouchScreenButton supports independent simultaneous fingers. Regular Buttons
-	# use mouse emulation on many Android devices and can cancel a held accelerator.
-	_make_touch_control(layer, "◀", "steer_left", Vector2(54, screen.y - 62), 34)
-	_make_touch_control(layer, "▶", "steer_right", Vector2(132, screen.y - 62), 34)
-	_make_touch_control(layer, "BRAKE", "brake", Vector2(screen.x - 132, screen.y - 62), 34)
-	_make_touch_control(layer, "ACCEL", "accelerate", Vector2(screen.x - 54, screen.y - 62), 34)
 
-	var camera_button := _make_button("CAMERA", 112, 48)
-	camera_button.position = Vector2(screen.x - 128, 22)
-	layer.add_child(camera_button)
+	# LEFT SIDE: steering and driving. TouchScreenButtons allow multi-finger input.
+	_make_touch_control(layer, "◀", "steer_left", Vector2(62, screen.y - 82), 38)
+	_make_touch_control(layer, "▶", "steer_right", Vector2(152, screen.y - 82), 38)
+	_make_touch_control(layer, "BRAKE", "brake", Vector2(screen.x - 164, screen.y - 82), 38)
+	_make_touch_control(layer, "ACCEL", "accelerate", Vector2(screen.x - 70, screen.y - 82), 38)
+
+	# RIGHT SIDE: vehicle functions grouped vertically, away from the road centre.
+	var control_x := screen.x - 104.0
+	var camera_button := _make_control_button(layer, "360 CAMERA", Vector2(control_x, 26), 104, 40)
 	camera_button.pressed.connect(_cycle_camera)
+	camera_label = Label.new()
+	camera_label.text = "360 ORBIT"
+	camera_label.position = Vector2(screen.x - 210, 70)
+	camera_label.size = Vector2(205, 26)
+	camera_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	camera_label.add_theme_font_size_override("font_size", 14)
+	camera_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.48))
+	layer.add_child(camera_label)
 
-	var extra_row := GridContainer.new()
-	extra_row.columns = 4
-	extra_row.position = Vector2(screen.x * 0.5 - 164, screen.y - 240)
-	extra_row.add_theme_constant_override("h_separation", 5)
-	extra_row.add_theme_constant_override("v_separation", 5)
-	layer.add_child(extra_row)
-	var reverse_button := _make_button("REVERSE", 92, 42)
-	reverse_button.custom_minimum_size = Vector2(78, 34)
-	extra_row.add_child(reverse_button)
-	reverse_button.button_down.connect(func(): reverse_pressed = true)
-	reverse_button.button_up.connect(func(): reverse_pressed = false)
-	var handbrake_button := _make_button("HANDBRAKE", 108, 42)
-	handbrake_button.custom_minimum_size = Vector2(78, 34)
-	extra_row.add_child(handbrake_button)
+	var horn_button := _make_control_button(layer, "HORN", Vector2(control_x, 116), 92, 40)
+	horn_button.button_down.connect(_honk)
+	horn_button.button_up.connect(_stop_horn)
+	var wiper_button := _make_control_button(layer, "WIPERS", Vector2(control_x, 162), 92, 40)
+	wiper_button.pressed.connect(_toggle_wipers)
+	var light_button := _make_control_button(layer, "LIGHTS", Vector2(control_x, 208), 92, 40)
+	light_button.pressed.connect(_toggle_headlights)
+	var handbrake_button := _make_control_button(layer, "HANDBRAKE", Vector2(control_x, 254), 104, 40)
 	handbrake_button.button_down.connect(func(): handbrake_pressed = true)
 	handbrake_button.button_up.connect(func(): handbrake_pressed = false)
-	var left_signal_button := _make_button("◀ SIGNAL", 96, 42)
-	left_signal_button.custom_minimum_size = Vector2(78, 34)
-	extra_row.add_child(left_signal_button)
+	var reverse_button := _make_control_button(layer, "REVERSE", Vector2(control_x, 300), 92, 40)
+	reverse_button.button_down.connect(func(): reverse_pressed = true)
+	reverse_button.button_up.connect(func(): reverse_pressed = false)
+	var left_signal_button := _make_control_button(layer, "LEFT SIG", Vector2(control_x, 346), 92, 40)
 	left_signal_button.pressed.connect(func(): indicator_left_on = not indicator_left_on; indicator_right_on = false)
-	var right_signal_button := _make_button("SIGNAL ▶", 96, 42)
-	right_signal_button.custom_minimum_size = Vector2(78, 34)
-	extra_row.add_child(right_signal_button)
+	var right_signal_button := _make_control_button(layer, "RIGHT SIG", Vector2(control_x, 392), 92, 40)
 	right_signal_button.pressed.connect(func(): indicator_right_on = not indicator_right_on; indicator_left_on = false)
-	var light_button := _make_button("LIGHTS", 82, 42)
-	light_button.custom_minimum_size = Vector2(78, 34)
-	extra_row.add_child(light_button)
-	light_button.pressed.connect(_toggle_headlights)
-	var weather_button := _make_button("WEATHER", 104, 42)
-	weather_button.custom_minimum_size = Vector2(78, 34)
-	extra_row.add_child(weather_button)
+	door_button = _make_control_button(layer, "DOOR", Vector2(control_x, 438), 92, 40)
+	door_button.pressed.connect(_toggle_passenger_door)
+	var weather_button := _make_control_button(layer, "WEATHER", Vector2(control_x, 484), 92, 40)
 	weather_button.pressed.connect(_cycle_weather)
+	var save_button := _make_control_button(layer, "SAVE", Vector2(control_x, 530), 92, 40)
+	save_button.pressed.connect(_save_progress)
+	var refuel_button := _make_control_button(layer, "REFUEL", Vector2(control_x, 576), 92, 40)
+	refuel_button.pressed.connect(_refuel_bus)
+
+	var pause_button := _make_control_button(layer, "Ⅱ", Vector2(screen.x - 66, 76), 48, 40)
+	pause_button.process_mode = Node.PROCESS_MODE_ALWAYS
+	pause_button.pressed.connect(_toggle_pause)
+
 	weather_label = Label.new()
 	weather_label.text = "WEATHER: CLEAR"
-	weather_label.add_theme_font_size_override("font_size", 14)
+	weather_label.position = Vector2(screen.x - 250, 26)
+	weather_label.size = Vector2(135, 24)
+	weather_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	weather_label.add_theme_font_size_override("font_size", 13)
 	weather_label.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
-	weather_label.position = Vector2(screen.x - 190, 78)
 	layer.add_child(weather_label)
 	refuel_status_label = Label.new()
-	refuel_status_label.position = Vector2(screen.x - 270, 106)
-	refuel_status_label.size = Vector2(250, 30)
+	refuel_status_label.position = Vector2(screen.x - 300, 54)
+	refuel_status_label.size = Vector2(185, 28)
 	refuel_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	refuel_status_label.add_theme_font_size_override("font_size", 13)
+	refuel_status_label.add_theme_font_size_override("font_size", 12)
 	refuel_status_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.52))
 	layer.add_child(refuel_status_label)
-	var horn_button := _make_button("HORN", 82, 42)
-	horn_button.custom_minimum_size = Vector2(78, 34)
-	extra_row.add_child(horn_button)
-	horn_button.pressed.connect(_honk)
+
 	horn_label = Label.new()
-	horn_label.position = Vector2(screen.x * 0.5 - 120, 22)
-	horn_label.size = Vector2(280, 42)
+	horn_label.position = Vector2(screen.x * 0.5 - 100, 24)
+	horn_label.size = Vector2(200, 32)
 	horn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	horn_label.add_theme_font_size_override("font_size", 20)
 	horn_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.18))
 	layer.add_child(horn_label)
-	var save_button := _make_button("SAVE", 76, 42)
-	save_button.custom_minimum_size = Vector2(78, 34)
-	extra_row.add_child(save_button)
-	save_button.pressed.connect(_save_progress)
-	var skin_button := _make_button("BUS SKIN", 94, 42)
-	skin_button.custom_minimum_size = Vector2(88, 34)
-	extra_row.add_child(skin_button)
-	skin_button.pressed.connect(_cycle_bus_livery)
-	var refuel_button := _make_button("REFUEL", 88, 42)
-	refuel_button.custom_minimum_size = Vector2(78, 34)
-	extra_row.add_child(refuel_button)
-	refuel_button.pressed.connect(_refuel_bus)
+
 	save_label = Label.new()
 	save_label.text = "CAREER  |  STOPS: %d/%d" % [completed_stops % mission_target_stops, mission_target_stops]
 	save_label.add_theme_font_size_override("font_size", 15)
 	save_label.add_theme_color_override("font_color", Color(0.95, 0.9, 0.72))
 	save_label.position = Vector2(22, 126)
 	layer.add_child(save_label)
-	var pause_button := _make_button("Ⅱ", 58, 48)
-	pause_button.position = Vector2(screen.x - 72, 82)
-	pause_button.process_mode = Node.PROCESS_MODE_ALWAYS
-	layer.add_child(pause_button)
-	pause_button.pressed.connect(_toggle_pause)
-	door_button = _make_button("DOOR", 82, 42)
-	door_button.custom_minimum_size = Vector2(78, 34)
-	extra_row.add_child(door_button)
-	door_button.pressed.connect(_toggle_passenger_door)
 
 	var hud := VBoxContainer.new()
 	hud.position = Vector2(22, 18)
@@ -1187,8 +1232,18 @@ func _create_mobile_ui() -> void:
 	engine_label.add_theme_font_size_override("font_size", 18)
 	engine_label.add_theme_color_override("font_color", Color(0.85, 0.93, 1.0))
 	hud.add_child(engine_label)
-	_update_hud()
 	_create_menu_overlay(layer, screen)
+	_update_hud()
+
+
+func _make_control_button(layer: CanvasLayer, caption: String, position: Vector2, width: float, height: float) -> Button:
+	var button := _make_button(caption, width, height)
+	button.position = position
+	button.custom_minimum_size = Vector2(width, height)
+	button.size = Vector2(width, height)
+	button.add_theme_font_size_override("font_size", 15)
+	layer.add_child(button)
+	return button
 
 
 func _create_menu_overlay(layer: CanvasLayer, screen: Vector2) -> void:
@@ -1281,6 +1336,18 @@ func _make_box_control_visual(radius: float, color: Color) -> ColorRect:
 	return visual
 
 
+func _toggle_wipers() -> void:
+	wipers_on = not wipers_on
+
+
+func _update_wipers(delta: float) -> void:
+	var sweep := sin(Time.get_ticks_msec() * 0.006) * 0.42
+	for i in range(wiper_nodes.size()):
+		var pivot := wiper_nodes[i]
+		if is_instance_valid(pivot):
+			pivot.rotation.z = sweep if wipers_on else lerpf(pivot.rotation.z, 0.0, 1.0 - exp(-8.0 * delta))
+
+
 func _toggle_passenger_door() -> void:
 	if absf(speed) > 0.8:
 		return
@@ -1360,6 +1427,37 @@ func _add_box(parent: Node, location: Vector3, dimensions: Vector3, color: Color
 	instance.material_override = material
 	parent.add_child(instance)
 	return instance
+
+
+func _setup_audio() -> void:
+	# A lightweight synthesised diesel idle/rev and dual-tone air horn; no external files required.
+	var generator := AudioStreamGenerator.new()
+	generator.mix_rate = 22050.0
+	generator.buffer_length = 0.22
+	engine_audio = AudioStreamPlayer.new()
+	engine_audio.name = "DieselEngineAndHornAudio"
+	engine_audio.stream = generator
+	engine_audio.volume_db = -5.0
+	add_child(engine_audio)
+	engine_audio.play()
+	engine_playback = engine_audio.get_stream_playback() as AudioStreamGeneratorPlayback
+
+
+func _fill_engine_audio() -> void:
+	if engine_playback == null or not is_instance_valid(engine_audio):
+		return
+	var available := engine_playback.get_frames_available()
+	var sample_rate := 22050.0
+	for i in range(available):
+		var engine_frequency := 27.0 + engine_rpm / 92.0
+		audio_phase = fmod(audio_phase + TAU * engine_frequency / sample_rate, TAU)
+		var engine_sample := sin(audio_phase) * 0.045 + sin(audio_phase * 2.0) * 0.022 + sin(audio_phase * 3.0) * 0.009
+		var sample := engine_sample
+		if horn_active:
+			var horn_phase := audio_phase * (445.0 / engine_frequency)
+			sample += (sin(horn_phase) + sin(horn_phase * 1.245)) * 0.12
+		var output := clampf(sample, -0.8, 0.8)
+		engine_playback.push_frame(Vector2(output, output))
 
 
 func _update_engine(delta: float, throttle: bool) -> void:
