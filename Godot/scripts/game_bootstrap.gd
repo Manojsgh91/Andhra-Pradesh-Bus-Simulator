@@ -1180,7 +1180,7 @@ func _create_mobile_ui() -> void:
 	var refuel_button := _make_control_button(layer, "REFUEL", Vector2(control_x, 532), 92, 38)
 	refuel_button.pressed.connect(_refuel_bus)
 
-	var pause_button := _make_control_button(layer, "Ⅱ", Vector2(screen.x - 66, 76), 48, 40)
+	var pause_button := _make_control_button(layer, "Ⅱ", Vector2(screen.x - 66, screen.y - 52), 48, 40)
 	pause_button.process_mode = Node.PROCESS_MODE_ALWAYS
 	pause_button.pressed.connect(_toggle_pause)
 
