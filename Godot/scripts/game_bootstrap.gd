@@ -15,6 +15,10 @@ var steering := 0.0
 var distance_travelled := 0.0
 var accel_pressed := false
 var brake_pressed := false
+var reverse_pressed := false
+var handbrake_pressed := false
+var indicator_left_on := false
+var indicator_right_on := false
 var left_pressed := false
 var right_pressed := false
 var speed_label: Label
@@ -34,6 +38,8 @@ var current_gear := 1
 var fuel_percent := 100.0
 var headlight_left: SpotLight3D
 var headlight_right: SpotLight3D
+var brake_lamps: Array[MeshInstance3D] = []
+var indicator_lamps: Array[MeshInstance3D] = []
 var world_environment: Environment
 var sun_light: DirectionalLight3D
 var day_cycle_time := 0.0
@@ -58,15 +64,23 @@ func _physics_process(delta: float) -> void:
 
 	var throttle := Input.is_action_pressed("accelerate") or accel_pressed
 	var braking := Input.is_action_pressed("brake") or brake_pressed
+	var reversing := Input.is_action_pressed("reverse") or reverse_pressed
+	var handbraking := Input.is_action_pressed("handbrake") or handbrake_pressed
 	var left := Input.is_action_pressed("steer_left") or left_pressed
 	var right := Input.is_action_pressed("steer_right") or right_pressed
 
-	if throttle:
-		speed = move_toward(speed, MAX_SPEED, ACCELERATION * delta)
+	if handbraking:
+		speed = move_toward(speed, 0.0, BRAKE_POWER * 1.8 * delta)
+	elif reversing:
+		speed = move_toward(speed, -8.0, ACCELERATION * 0.55 * delta)
 	elif braking:
 		speed = move_toward(speed, 0.0, BRAKE_POWER * delta)
+	elif throttle:
+		speed = move_toward(speed, MAX_SPEED, ACCELERATION * delta)
 	else:
 		speed = move_toward(speed, 0.0, 1.25 * delta)
+	for lamp in brake_lamps:
+		lamp.visible = braking or handbraking or reversing
 
 	var steer_input := float(right) - float(left)
 	steering = move_toward(steering, steer_input, 2.8 * delta)
@@ -85,6 +99,7 @@ func _physics_process(delta: float) -> void:
 	distance_travelled += absf(speed) * delta
 	_update_engine(delta, throttle)
 	_update_day_night(delta)
+	_update_indicators()
 	if stop_zone and not stop_served and speed < 0.8:
 		_board_passengers()
 	_update_traffic(delta)
@@ -101,6 +116,10 @@ func _setup_input() -> void:
 	_add_key_action("steer_left", KEY_LEFT)
 	_add_key_action("steer_right", KEY_D)
 	_add_key_action("steer_right", KEY_RIGHT)
+	_add_key_action("reverse", KEY_R)
+	_add_key_action("handbrake", KEY_SPACE)
+	_add_key_action("indicator_left", KEY_Q)
+	_add_key_action("indicator_right", KEY_E)
 
 
 func _add_key_action(action_name: String, keycode: Key) -> void:
@@ -264,6 +283,18 @@ func _create_bus() -> void:
 
 	headlight_left = _make_headlight(Vector3(-0.72, 1.65, -3.4))
 	headlight_right = _make_headlight(Vector3(0.72, 1.65, -3.4))
+	for x in [-0.82, 0.82]:
+		var brake_lamp := _add_box(bus_visual, Vector3(x, 1.12, 3.57), Vector3(0.28, 0.22, 0.06), Color(0.95, 0.02, 0.01))
+		brake_lamp.visible = false
+		brake_lamps.append(brake_lamp)
+		var indicator := _add_box(bus_visual, Vector3(x, 1.58, 3.58), Vector3(0.22, 0.16, 0.06), Color(1.0, 0.55, 0.02))
+		indicator_lamps.append(indicator)
+	var front_left_indicator := _add_box(bus_visual, Vector3(-1.02, 1.48, -3.58), Vector3(0.18, 0.16, 0.06), Color(1.0, 0.55, 0.02))
+	var front_right_indicator := _add_box(bus_visual, Vector3(1.02, 1.48, -3.58), Vector3(0.18, 0.16, 0.06), Color(1.0, 0.55, 0.02))
+	indicator_lamps.append(front_left_indicator)
+	indicator_lamps.append(front_right_indicator)
+	for lamp in indicator_lamps:
+		lamp.visible = false
 
 
 func _make_headlight(local_position: Vector3) -> SpotLight3D:
@@ -345,10 +376,13 @@ func _create_mobile_ui() -> void:
 	panel.add_theme_stylebox_override("panel", _panel_style())
 	layer.add_child(panel)
 
+	var controls := VBoxContainer.new()
+	controls.add_theme_constant_override("separation", 5)
+	panel.add_child(controls)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	panel.add_child(row)
+	controls.add_child(row)
 
 	var left_button := _make_button("◀", 92, 76)
 	row.add_child(left_button)
@@ -377,6 +411,25 @@ func _create_mobile_ui() -> void:
 	var light_button := _make_button("LIGHTS", 100, 76)
 	row.add_child(light_button)
 	light_button.pressed.connect(_toggle_headlights)
+
+	var extra_row := HBoxContainer.new()
+	extra_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	extra_row.add_theme_constant_override("separation", 10)
+	controls.add_child(extra_row)
+	var reverse_button := _make_button("REVERSE", 100, 48)
+	extra_row.add_child(reverse_button)
+	reverse_button.button_down.connect(func(): reverse_pressed = true)
+	reverse_button.button_up.connect(func(): reverse_pressed = false)
+	var handbrake_button := _make_button("HANDBRAKE", 115, 48)
+	extra_row.add_child(handbrake_button)
+	handbrake_button.button_down.connect(func(): handbrake_pressed = true)
+	handbrake_button.button_up.connect(func(): handbrake_pressed = false)
+	var left_signal_button := _make_button("◀ SIGNAL", 105, 48)
+	extra_row.add_child(left_signal_button)
+	left_signal_button.pressed.connect(func(): indicator_left_on = not indicator_left_on; indicator_right_on = false)
+	var right_signal_button := _make_button("SIGNAL ▶", 105, 48)
+	extra_row.add_child(right_signal_button)
+	right_signal_button.pressed.connect(func(): indicator_right_on = not indicator_right_on; indicator_left_on = false)
 
 	var hud := VBoxContainer.new()
 	hud.position = Vector2(22, 18)
@@ -492,3 +545,10 @@ func _update_day_night(delta: float) -> void:
 		_toggle_headlights()
 	elif daylight >= 0.28 and headlights_on:
 		_toggle_headlights()
+
+
+func _update_indicators() -> void:
+	var blink := int(Time.get_ticks_msec() / 420) % 2 == 0
+	for i in range(indicator_lamps.size()):
+		var is_left := i == 0 or i == 2
+		indicator_lamps[i].visible = blink and (indicator_left_on if is_left else indicator_right_on)
