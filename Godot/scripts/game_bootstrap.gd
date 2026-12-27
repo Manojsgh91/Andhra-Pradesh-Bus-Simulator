@@ -462,6 +462,20 @@ func _create_bus() -> void:
 	steering_material.albedo_color = Color(0.035, 0.035, 0.04)
 	steering_wheel.material_override = steering_material
 	bus_visual.add_child(steering_wheel)
+	# Passenger cabin: paired seats, aisle, overhead luggage racks and grab rails.
+	for row_index in range(6):
+		var seat_z := -0.35 + float(row_index) * 0.88
+		for seat_x: float in [-0.62, 0.62]:
+			_add_box(bus_visual, Vector3(seat_x, 1.08, seat_z), Vector3(0.56, 0.16, 0.62), Color(0.12, 0.22, 0.34))
+			_add_box(bus_visual, Vector3(seat_x, 1.48, seat_z + 0.24), Vector3(0.56, 0.68, 0.16), Color(0.14, 0.26, 0.39))
+			_add_box(bus_visual, Vector3(seat_x, 1.82, seat_z + 0.24), Vector3(0.56, 0.08, 0.18), Color(0.86, 0.72, 0.44))
+	for side: float in [-1.0, 1.0]:
+		_add_box(bus_visual, Vector3(side * 0.72, 2.42, 0.25), Vector3(0.045, 0.08, 5.25), Color(0.62, 0.65, 0.67))
+		_add_box(bus_visual, Vector3(side * 0.94, 2.34, 0.25), Vector3(0.045, 0.08, 5.25), Color(0.62, 0.65, 0.67))
+	_add_box(bus_visual, Vector3(0, 2.48, 0.2), Vector3(1.9, 0.08, 5.5), Color(0.72, 0.72, 0.68))
+	# Front instrument cluster and steering column details.
+	_add_box(bus_visual, Vector3(0.58, 1.82, -2.55), Vector3(0.66, 0.16, 0.32), Color(0.035, 0.045, 0.055))
+	_add_box(bus_visual, Vector3(0.58, 1.91, -2.55), Vector3(0.36, 0.035, 0.08), Color(0.18, 0.72, 0.48))
 	_add_box(bus_visual, Vector3(0, 0.48, -3.53), Vector3(2.3, 0.55, 0.12), Color(0.92, 0.84, 0.63))
 	_add_box(bus_visual, Vector3(0, 0.52, 3.53), Vector3(2.3, 0.5, 0.12), Color(0.15, 0.15, 0.16))
 	# Exterior details to make the placeholder coach read more clearly as an Indian bus.
