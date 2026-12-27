@@ -266,6 +266,16 @@ func _create_bus() -> void:
 	_add_box(bus_visual, Vector3(0, 2.35, -0.45), Vector3(2.22, 1.05, 4.5), Color(0.12, 0.24, 0.31))
 	_add_box(bus_visual, Vector3(0, 0.48, -3.53), Vector3(2.3, 0.55, 0.12), Color(0.92, 0.84, 0.63))
 	_add_box(bus_visual, Vector3(0, 0.52, 3.53), Vector3(2.3, 0.5, 0.12), Color(0.15, 0.15, 0.16))
+	# Exterior details to make the placeholder coach read more clearly as an Indian bus.
+	_add_box(bus_visual, Vector3(0, 2.68, 0.0), Vector3(2.38, 0.12, 7.12), Color(0.88, 0.84, 0.72))
+	_add_box(bus_visual, Vector3(0, 1.08, 0.0), Vector3(2.39, 0.16, 7.08), Color(0.96, 0.72, 0.08))
+	_add_box(bus_visual, Vector3(0, 2.35, -3.02), Vector3(2.02, 0.82, 0.07), Color(0.055, 0.12, 0.17))
+	_add_box(bus_visual, Vector3(0, 2.38, 3.02), Vector3(2.02, 0.72, 0.07), Color(0.055, 0.12, 0.17))
+	for side: float in [-1.0, 1.0]:
+		for window_z: float in [-1.95, -0.72, 0.52, 1.76]:
+			_add_box(bus_visual, Vector3(side * 1.19, 2.12, window_z), Vector3(0.055, 0.78, 1.05), Color(0.055, 0.15, 0.21))
+		_add_box(bus_visual, Vector3(side * 1.205, 1.65, 0.0), Vector3(0.045, 0.045, 6.6), Color(0.94, 0.88, 0.72))
+	_add_box(bus_visual, Vector3(0, 2.76, 0), Vector3(0.72, 0.08, 1.1), Color(0.72, 0.12, 0.08))
 	for side in [-1.0, 1.0]:
 		for z in [-2.35, 2.35]:
 			var wheel := MeshInstance3D.new()
@@ -408,6 +418,9 @@ func _create_mobile_ui() -> void:
 	var right_signal_button := _make_button("SIGNAL ▶", 96, 42)
 	extra_row.add_child(right_signal_button)
 	right_signal_button.pressed.connect(func(): indicator_right_on = not indicator_right_on; indicator_left_on = false)
+	var light_button := _make_button("LIGHTS", 82, 42)
+	extra_row.add_child(light_button)
+	light_button.pressed.connect(_toggle_headlights)
 
 	var hud := VBoxContainer.new()
 	hud.position = Vector2(22, 18)
@@ -443,7 +456,7 @@ func _make_touch_control(layer: CanvasLayer, caption: String, action_name: Strin
 	layer.add_child(touch)
 
 	var visual := _make_box_control_visual(radius, Color(0.06, 0.13, 0.2, 0.78))
-	visual.position = touch_position
+	visual.position = touch_position - Vector2(radius, radius)
 	layer.add_child(visual)
 	var label := Label.new()
 	label.text = caption
