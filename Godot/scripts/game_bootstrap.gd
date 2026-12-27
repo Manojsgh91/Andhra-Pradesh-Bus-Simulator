@@ -46,6 +46,9 @@ var collision_cooldown := 0.0
 var horn_time := 0.0
 var horn_label: Label
 var road_signs: Array[Node3D] = []
+var fuel_station_zones: Array[Vector3] = []
+var refuel_status_label: Label
+var collision_count := 0
 var save_label: Label
 var pause_overlay: ColorRect
 var game_paused := false
@@ -76,6 +79,7 @@ func _ready() -> void:
 	_create_weather()
 	_create_settlement()
 	_create_highway_landmarks()
+	_create_fuel_stations()
 	_create_bus()
 	_create_bus_stops()
 	_create_waiting_passengers()
@@ -387,6 +391,8 @@ func _check_traffic_collision(delta: float) -> void:
 		var relative := vehicle.global_position - bus.global_position
 		if absf(relative.z) < 3.5 and absf(relative.x) < 2.25 and absf(relative.y) < 2.0:
 			speed = minf(speed, 2.0)
+			collision_count += 1
+			wallet_balance = maxi(0, wallet_balance - 100)
 			collision_cooldown = 2.0
 			if horn_label:
 				horn_label.text = "TRAFFIC IMPACT - SLOW DOWN"
@@ -405,6 +411,34 @@ func _honk() -> void:
 	if horn_label:
 		horn_label.text = "HORN!"
 		horn_time = 0.8
+
+
+func _create_fuel_stations() -> void:
+	for station_z in [-285.0, -665.0]:
+		var station := Node3D.new()
+		station.position = Vector3(18.0, 0.0, station_z)
+		add_child(station)
+		_add_box(station, Vector3(0, 0.12, 0), Vector3(8.0, 0.24, 12.0), Color(0.28, 0.30, 0.29))
+		_add_box(station, Vector3(0, 3.1, -4.2), Vector3(7.0, 0.25, 2.0), Color(0.78, 0.10, 0.08))
+		for pump_x: float in [-2.0, 2.0]:
+			_add_box(station, Vector3(pump_x, 0.75, 0), Vector3(0.72, 1.5, 0.72), Color(0.88, 0.86, 0.78))
+			_add_box(station, Vector3(pump_x, 1.58, 0), Vector3(0.55, 0.24, 0.48), Color(0.08, 0.15, 0.18))
+			_add_box(station, Vector3(pump_x + 0.38, 0.88, 0.22), Vector3(0.08, 0.82, 0.08), Color(0.04, 0.04, 0.04))
+		var sign := Label3D.new()
+		sign.text = "FUEL  |  DIESEL"
+		sign.font_size = 34
+		sign.pixel_size = 0.014
+		sign.position = Vector3(0, 3.55, -4.0)
+		sign.modulate = Color(1.0, 0.94, 0.76)
+		station.add_child(sign)
+		fuel_station_zones.append(station.global_position)
+
+
+func _is_at_fuel_station() -> bool:
+	for station_position in fuel_station_zones:
+		if bus.global_position.distance_to(station_position) < 14.0:
+			return true
+	return false
 
 
 func _create_bus_stops() -> void:
@@ -751,6 +785,13 @@ func _create_mobile_ui() -> void:
 	weather_label.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
 	weather_label.position = Vector2(screen.x - 190, 78)
 	layer.add_child(weather_label)
+	refuel_status_label = Label.new()
+	refuel_status_label.position = Vector2(screen.x - 270, 106)
+	refuel_status_label.size = Vector2(250, 30)
+	refuel_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	refuel_status_label.add_theme_font_size_override("font_size", 13)
+	refuel_status_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.52))
+	layer.add_child(refuel_status_label)
 	var horn_button := _make_button("HORN", 82, 42)
 	horn_button.custom_minimum_size = Vector2(78, 34)
 	extra_row.add_child(horn_button)
@@ -945,6 +986,7 @@ func _save_progress() -> void:
 	data.set_value("career", "distance", distance_travelled)
 	data.set_value("career", "fuel", fuel_percent)
 	data.set_value("career", "weather", weather_mode)
+	data.set_value("career", "collisions", collision_count)
 	data.save("user://career_save.cfg")
 	if save_label:
 		save_label.text = "CAREER SAVED  |  STOPS: %d  |  BONUS: ₹%d" % [completed_stops, route_bonus]
@@ -962,17 +1004,22 @@ func _load_progress() -> void:
 	distance_travelled = float(data.get_value("career", "distance", 0.0))
 	fuel_percent = float(data.get_value("career", "fuel", 100.0))
 	weather_mode = int(data.get_value("career", "weather", 0))
+	collision_count = int(data.get_value("career", "collisions", 0))
 	current_stop_index = completed_stops % stop_names.size()
 
 
 func _refuel_bus() -> void:
-	if absf(speed) > 0.8:
+	if absf(speed) > 0.8 or not _is_at_fuel_station():
+		if refuel_status_label:
+			refuel_status_label.text = "STOP AT A FUEL STATION TO REFUEL"
 		return
 	var fuel_needed := 100.0 - fuel_percent
 	var cost := int(ceil(fuel_needed * 2.0))
 	if wallet_balance >= cost:
 		wallet_balance -= cost
 		fuel_percent = 100.0
+		if refuel_status_label:
+			refuel_status_label.text = "DIESEL REFILLED"
 		_update_hud()
 
 
