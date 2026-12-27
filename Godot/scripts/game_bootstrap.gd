@@ -89,6 +89,7 @@ func _ready() -> void:
 	_create_environment()
 	_create_road()
 	_create_roadside()
+	_create_visual_polish()
 	_create_weather()
 	_create_settlement()
 	_create_highway_landmarks()
@@ -264,6 +265,113 @@ func _create_roadside() -> void:
 			crown_mat.roughness = 1.0
 			crown.material_override = crown_mat
 			add_child(crown)
+
+
+
+func _create_visual_polish() -> void:
+	# Lightweight procedural roadside dressing: palms, shrubs, reflectors and lamps.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 908172
+	for i in range(44):
+		var z := -28.0 - float(i) * 48.0
+		for side: float in [-1.0, 1.0]:
+			var x := side * rng.randf_range(15.0, 24.0)
+			var trunk := MeshInstance3D.new()
+			var trunk_mesh := CylinderMesh.new()
+			trunk_mesh.top_radius = 0.16
+			trunk_mesh.bottom_radius = 0.28
+			trunk_mesh.height = 4.2
+			trunk.mesh = trunk_mesh
+			trunk.position = Vector3(x, 2.1, z)
+			var trunk_mat := StandardMaterial3D.new()
+			trunk_mat.albedo_color = Color(0.34, 0.20, 0.10)
+			trunk_mat.roughness = 1.0
+			trunk.material_override = trunk_mat
+			add_child(trunk)
+			var crown := MeshInstance3D.new()
+			var crown_mesh := SphereMesh.new()
+			crown_mesh.radius = 1.45
+			crown_mesh.height = 2.1
+			crown.mesh = crown_mesh
+			crown.position = Vector3(x, 4.25, z)
+			var crown_mat := StandardMaterial3D.new()
+			crown_mat.albedo_color = Color(0.12, rng.randf_range(0.30, 0.43), 0.12)
+			crown_mat.roughness = 1.0
+			crown.material_override = crown_mat
+			add_child(crown)
+			if i % 2 == 0:
+				var shrub := MeshInstance3D.new()
+				var shrub_mesh := SphereMesh.new()
+				shrub_mesh.radius = rng.randf_range(0.65, 1.0)
+				shrub_mesh.height = shrub_mesh.radius * 1.5
+				shrub.mesh = shrub_mesh
+				shrub.position = Vector3(x + side * 3.0, 0.55, z + 12.0)
+				var shrub_mat := StandardMaterial3D.new()
+				shrub_mat.albedo_color = Color(0.20, 0.34, 0.13)
+				shrub_mat.roughness = 1.0
+				shrub.material_override = shrub_mat
+				add_child(shrub)
+	for i in range(52):
+		var z := -18.0 - float(i) * 42.0
+		for side: float in [-1.0, 1.0]:
+			_add_box(self, Vector3(side * 7.18, 0.18, z), Vector3(0.12, 0.28, 0.32), Color(0.92, 0.82, 0.48))
+			if i % 2 == 0:
+				_add_box(self, Vector3(side * 7.7, 0.42, z), Vector3(0.16, 0.84, 0.16), Color(0.82, 0.84, 0.78))
+				_add_box(self, Vector3(side * 7.7, 0.65, z), Vector3(0.18, 0.18, 0.18), Color(0.86, 0.12, 0.06))
+	for i in range(12):
+		var z := -70.0 - float(i) * 170.0
+		for side: float in [-1.0, 1.0]:
+			_add_box(self, Vector3(side * 10.8, 4.1, z), Vector3(0.16, 8.2, 0.16), Color(0.30, 0.32, 0.33))
+			_add_box(self, Vector3(side * 10.8 - side * 0.8, 8.1, z), Vector3(1.7, 0.12, 0.12), Color(0.30, 0.32, 0.33))
+			var lamp := OmniLight3D.new()
+			lamp.position = Vector3(side * 10.0, 7.95, z)
+			lamp.light_color = Color(1.0, 0.78, 0.52)
+			lamp.light_energy = 0.65
+			lamp.omni_range = 13.0
+			lamp.visible = false
+			add_child(lamp)
+
+
+func _add_bus_exterior_details() -> void:
+	# Front fascia, mirrors, destination board, roof equipment and wheel hubs.
+	_add_box(bus_visual, Vector3(0, 1.02, -3.62), Vector3(1.25, 0.28, 0.10), Color(0.10, 0.12, 0.13))
+	_add_box(bus_visual, Vector3(0, 0.72, -3.61), Vector3(1.9, 0.12, 0.12), Color(0.68, 0.70, 0.68))
+	_add_box(bus_visual, Vector3(0, 2.88, -3.12), Vector3(1.65, 0.30, 0.12), Color(0.025, 0.08, 0.10))
+	var destination := Label3D.new()
+	destination.text = "APSRTC  |  VIJAYAWADA"
+	destination.font_size = 22
+	destination.pixel_size = 0.009
+	destination.position = Vector3(0, 2.84, -3.20)
+	destination.modulate = Color(1.0, 0.82, 0.28)
+	bus_visual.add_child(destination)
+	for side: float in [-1.0, 1.0]:
+		_add_box(bus_visual, Vector3(side * 1.28, 2.55, -2.65), Vector3(0.52, 0.10, 0.12), Color(0.18, 0.19, 0.20))
+		_add_box(bus_visual, Vector3(side * 1.48, 2.48, -2.62), Vector3(0.12, 0.48, 0.58), Color(0.045, 0.11, 0.14))
+		_add_box(bus_visual, Vector3(side * 1.25, 2.94, 0.0), Vector3(0.18, 0.12, 1.8), Color(0.22, 0.23, 0.24))
+		_add_box(bus_visual, Vector3(side * 1.20, 2.96, 0.0), Vector3(0.08, 0.06, 1.65), Color(0.90, 0.86, 0.72))
+		var hub := MeshInstance3D.new()
+		var hub_mesh := CylinderMesh.new()
+		hub_mesh.top_radius = 0.23
+		hub_mesh.bottom_radius = 0.23
+		hub_mesh.height = 0.08
+		hub.mesh = hub_mesh
+		hub.rotation.z = PI * 0.5
+		hub.position = Vector3(side * 1.37, 0.58, -2.35)
+		var hub_mat := StandardMaterial3D.new()
+		hub_mat.albedo_color = Color(0.62, 0.65, 0.67)
+		hub_mat.metallic = 0.72
+		hub_mat.roughness = 0.28
+		hub.material_override = hub_mat
+		bus_visual.add_child(hub)
+		var rear_hub := MeshInstance3D.new()
+		rear_hub.mesh = hub_mesh
+		rear_hub.rotation.z = PI * 0.5
+		rear_hub.position = Vector3(side * 1.37, 0.58, 2.35)
+		rear_hub.material_override = hub_mat
+		bus_visual.add_child(rear_hub)
+	_add_box(bus_visual, Vector3(0, 2.96, 0.25), Vector3(1.2, 0.30, 1.8), Color(0.72, 0.73, 0.70))
+	_add_box(bus_visual, Vector3(0, 2.77, 0.25), Vector3(1.0, 0.08, 1.6), Color(0.16, 0.18, 0.19))
+	_add_box(bus_visual, Vector3(0, 0.42, -3.64), Vector3(2.25, 0.18, 0.16), Color(0.76, 0.78, 0.76))
 
 
 func _create_weather() -> void:
@@ -534,7 +642,7 @@ func _create_nuzvid_bus_terminal() -> void:
 	# Large roadside terminal with a forecourt, covered platforms, ticket office and destination signage.
 	var terminal := Node3D.new()
 	terminal.name = "NuzvidMajorBusStation"
-	terminal.position = Vector3(31.0, 0.0, -1890.0)
+	terminal.position = Vector3(31.0, 0.0, -330.0)
 	add_child(terminal)
 	_add_box(terminal, Vector3(0, 0.10, 0), Vector3(42.0, 0.20, 52.0), Color(0.30, 0.32, 0.31))
 	_add_box(terminal, Vector3(-2.0, 0.16, 17.0), Vector3(34.0, 0.12, 15.0), Color(0.18, 0.19, 0.19))
@@ -674,7 +782,7 @@ func _spawn_onboard_passengers(boarded: int) -> void:
 
 
 func _create_waiting_passengers() -> void:
-	var positions := [-130.0, -350.0, -570.0, -790.0, -1010.0, -1230.0, -1450.0, -1670.0, -1890.0]
+	var positions := [-130.0, -330.0, -530.0, -730.0, -930.0, -1130.0, -1330.0, -1530.0, -1730.0]
 	var shirt_colors: Array[Color] = [Color(0.12, 0.35, 0.72), Color(0.72, 0.18, 0.12), Color(0.12, 0.48, 0.28), Color(0.72, 0.55, 0.12)]
 	for stop_index in range(positions.size()):
 		var group: Array[Node3D] = []
@@ -733,7 +841,7 @@ func _create_bus() -> void:
 	bus_visual = Node3D.new()
 	bus.add_child(bus_visual)
 	# Lower coach body and an open, framed upper cabin so cockpit camera has a clear view.
-	_add_box(bus_visual, Vector3(0, 0.88, 0), Vector3(2.35, 1.55, 7.0), bus_livery_colors[bus_livery_index]))
+	_add_box(bus_visual, Vector3(0, 0.88, 0), Vector3(2.35, 1.55, 7.0), bus_livery_colors[bus_livery_index])
 	_add_box(bus_visual, Vector3(0, 2.72, 0), Vector3(2.35, 0.18, 7.0), Color(0.86, 0.82, 0.72))
 	for side: float in [-1.0, 1.0]:
 		for pillar_z: float in [-3.0, -1.45, 0.0, 1.45, 3.0]:
@@ -825,6 +933,7 @@ func _create_bus() -> void:
 			bus_visual.add_child(wheel)
 			bus_wheels.append(wheel)
 
+	_add_bus_exterior_details()
 	headlight_left = _make_headlight(Vector3(-0.72, 1.65, -3.4))
 	headlight_right = _make_headlight(Vector3(0.72, 1.65, -3.4))
 	for x: float in [-0.82, 0.82]:
@@ -937,10 +1046,10 @@ func _create_mobile_ui() -> void:
 	var screen := get_viewport().get_visible_rect().size
 	# TouchScreenButton supports independent simultaneous fingers. Regular Buttons
 	# use mouse emulation on many Android devices and can cancel a held accelerator.
-	_make_touch_control(layer, "◀", "steer_left", Vector2(76, screen.y - 132), 48)
-	_make_touch_control(layer, "▶", "steer_right", Vector2(184, screen.y - 132), 48)
-	_make_touch_control(layer, "BRAKE", "brake", Vector2(screen.x - 194, screen.y - 132), 48)
-	_make_touch_control(layer, "ACCEL", "accelerate", Vector2(screen.x - 82, screen.y - 132), 48)
+	_make_touch_control(layer, "◀", "steer_left", Vector2(54, screen.y - 62), 34)
+	_make_touch_control(layer, "▶", "steer_right", Vector2(132, screen.y - 62), 34)
+	_make_touch_control(layer, "BRAKE", "brake", Vector2(screen.x - 132, screen.y - 62), 34)
+	_make_touch_control(layer, "ACCEL", "accelerate", Vector2(screen.x - 54, screen.y - 62), 34)
 
 	var camera_button := _make_button("CAMERA", 112, 48)
 	camera_button.position = Vector2(screen.x - 128, 22)
@@ -949,7 +1058,7 @@ func _create_mobile_ui() -> void:
 
 	var extra_row := GridContainer.new()
 	extra_row.columns = 4
-	extra_row.position = Vector2(screen.x * 0.5 - 164, screen.y - 190)
+	extra_row.position = Vector2(screen.x * 0.5 - 164, screen.y - 240)
 	extra_row.add_theme_constant_override("h_separation", 5)
 	extra_row.add_theme_constant_override("v_separation", 5)
 	layer.add_child(extra_row)
