@@ -294,6 +294,13 @@ func _create_road() -> void:
 		_add_box(self, Vector3(-ROAD_WIDTH * 0.25, 0.052, float(z)), Vector3(0.10, 0.025, 7.0), Color(0.88, 0.84, 0.68))
 		_add_box(self, Vector3(ROAD_WIDTH * 0.25, 0.052, float(z)), Vector3(0.10, 0.025, 7.0), Color(0.88, 0.84, 0.68))
 
+	# Short rumble strips and reflective studs at regular intervals improve road readability.
+	for z in range(-160, -int(ROAD_LENGTH), -240):
+		for strip in range(5):
+			_add_box(self, Vector3(0, 0.075, float(z - strip * 1.2)), Vector3(ROAD_WIDTH - 0.5, 0.045, 0.18), Color(0.30, 0.31, 0.30))
+		for side: float in [-1.0, 1.0]:
+			_add_box(self, Vector3(side * (ROAD_WIDTH * 0.5 - 0.48), 0.075, float(z - 7)), Vector3(0.12, 0.045, 0.20), Color(0.95, 0.78, 0.30))
+
 
 func _create_roadside() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -315,6 +322,22 @@ func _create_roadside() -> void:
 			crown_mat.roughness = 1.0
 			crown.material_override = crown_mat
 			add_child(crown)
+
+
+	# Andhra Pradesh route and kilometre boards along the highway.
+	var route_boards := ["VIJAYAWADA", "GUNTUR", "TENALI", "ONGOLE", "CHIRALA", "BAPATLA"]
+	for i in range(12):
+		var z := -95.0 - float(i) * 270.0
+		var side := -1.0 if i % 2 == 0 else 1.0
+		_add_box(self, Vector3(side * 9.0, 2.35, z), Vector3(0.14, 4.7, 0.14), Color(0.42, 0.43, 0.40))
+		_add_box(self, Vector3(side * 9.0, 4.25, z), Vector3(2.35, 0.95, 0.12), Color(0.04, 0.34, 0.17))
+		var board_text := Label3D.new()
+		board_text.text = "%s  |  %d KM" % [route_boards[i % route_boards.size()], (i + 1) * 18]
+		board_text.font_size = 24
+		board_text.pixel_size = 0.006
+		board_text.position = Vector3(side * 9.0, 4.25, z - 0.08)
+		board_text.modulate = Color(1.0, 0.96, 0.82)
+		add_child(board_text)
 
 
 
