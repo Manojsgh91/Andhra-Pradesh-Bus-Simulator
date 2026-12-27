@@ -40,3 +40,5 @@ steer_right={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":68), Object(InputEventKey,"physical_keycode":4194313)]
 }
+
+rendering/textures/vram_compression/import_etc2_astc=true
