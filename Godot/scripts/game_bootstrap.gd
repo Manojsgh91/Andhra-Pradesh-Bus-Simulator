@@ -10,6 +10,7 @@ const STEERING_RATE := 0.78
 var bus: CharacterBody3D
 var bus_visual: Node3D
 var camera: Camera3D
+var camera_mode := 0
 var speed := 0.0
 var steering := 0.0
 var distance_travelled := 0.0
@@ -359,75 +360,52 @@ func _create_camera() -> void:
 
 
 func _update_camera(delta: float) -> void:
-	var target := bus.global_position + bus.global_transform.basis * Vector3(0, 4.5, 9.5)
+	var offset := Vector3(0, 4.5, 9.5)
+	var look_offset := Vector3(0, 1.5, -4.0)
+	match camera_mode:
+		1:
+			offset = Vector3(0, 3.0, 6.2)
+			look_offset = Vector3(0, 1.5, -6.0)
+		2:
+			offset = Vector3(0, 3.0, -1.0)
+			look_offset = Vector3(0, 1.6, -12.0)
+	var target := bus.global_position + bus.global_transform.basis * offset
 	camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-4.0 * delta))
-	camera.look_at(bus.global_position + Vector3(0, 1.5, -4.0), Vector3.UP)
+	camera.look_at(bus.global_position + bus.global_transform.basis * look_offset, Vector3.UP)
 
 
 func _create_mobile_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	var panel := PanelContainer.new()
-	panel.anchor_left = 0.0
-	panel.anchor_top = 1.0
-	panel.anchor_right = 1.0
-	panel.anchor_bottom = 1.0
-	panel.offset_top = -190.0
-	panel.add_theme_stylebox_override("panel", _panel_style())
-	layer.add_child(panel)
+	var screen := get_viewport().get_visible_rect().size
+	# TouchScreenButton supports independent simultaneous fingers. Regular Buttons
+	# use mouse emulation on many Android devices and can cancel a held accelerator.
+	_make_touch_control(layer, "◀", "steer_left", Vector2(76, screen.y - 132), 48)
+	_make_touch_control(layer, "▶", "steer_right", Vector2(184, screen.y - 132), 48)
+	_make_touch_control(layer, "BRAKE", "brake", Vector2(screen.x - 194, screen.y - 132), 48)
+	_make_touch_control(layer, "ACCEL", "accelerate", Vector2(screen.x - 82, screen.y - 132), 48)
 
-	var controls := VBoxContainer.new()
-	controls.add_theme_constant_override("separation", 5)
-	panel.add_child(controls)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	controls.add_child(row)
-
-	var left_button := _make_button("◀", 92, 76)
-	row.add_child(left_button)
-	left_button.button_down.connect(func(): left_pressed = true)
-	left_button.button_up.connect(func(): left_pressed = false)
-
-	var right_button := _make_button("▶", 92, 76)
-	row.add_child(right_button)
-	right_button.button_down.connect(func(): right_pressed = true)
-	right_button.button_up.connect(func(): right_pressed = false)
-
-	var spacer := Control.new()
-	spacer.custom_minimum_size.x = 90
-	row.add_child(spacer)
-
-	var brake_button := _make_button("BRAKE", 112, 76)
-	row.add_child(brake_button)
-	brake_button.button_down.connect(func(): brake_pressed = true)
-	brake_button.button_up.connect(func(): brake_pressed = false)
-
-	var accel_button := _make_button("ACCEL", 112, 76)
-	row.add_child(accel_button)
-	accel_button.button_down.connect(func(): accel_pressed = true)
-	accel_button.button_up.connect(func(): accel_pressed = false)
-
-	var light_button := _make_button("LIGHTS", 100, 76)
-	row.add_child(light_button)
-	light_button.pressed.connect(_toggle_headlights)
+	var camera_button := _make_button("CAMERA", 112, 48)
+	camera_button.position = Vector2(screen.x - 128, 22)
+	layer.add_child(camera_button)
+	camera_button.pressed.connect(_cycle_camera)
 
 	var extra_row := HBoxContainer.new()
-	extra_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	extra_row.add_theme_constant_override("separation", 10)
-	controls.add_child(extra_row)
-	var reverse_button := _make_button("REVERSE", 100, 48)
+	extra_row.position = Vector2(screen.x * 0.5 - 220, screen.y - 68)
+	extra_row.add_theme_constant_override("separation", 8)
+	layer.add_child(extra_row)
+	var reverse_button := _make_button("REVERSE", 92, 42)
 	extra_row.add_child(reverse_button)
 	reverse_button.button_down.connect(func(): reverse_pressed = true)
 	reverse_button.button_up.connect(func(): reverse_pressed = false)
-	var handbrake_button := _make_button("HANDBRAKE", 115, 48)
+	var handbrake_button := _make_button("HANDBRAKE", 108, 42)
 	extra_row.add_child(handbrake_button)
 	handbrake_button.button_down.connect(func(): handbrake_pressed = true)
 	handbrake_button.button_up.connect(func(): handbrake_pressed = false)
-	var left_signal_button := _make_button("◀ SIGNAL", 105, 48)
+	var left_signal_button := _make_button("◀ SIGNAL", 96, 42)
 	extra_row.add_child(left_signal_button)
 	left_signal_button.pressed.connect(func(): indicator_left_on = not indicator_left_on; indicator_right_on = false)
-	var right_signal_button := _make_button("SIGNAL ▶", 105, 48)
+	var right_signal_button := _make_button("SIGNAL ▶", 96, 42)
 	extra_row.add_child(right_signal_button)
 	right_signal_button.pressed.connect(func(): indicator_right_on = not indicator_right_on; indicator_left_on = false)
 
@@ -451,6 +429,45 @@ func _create_mobile_ui() -> void:
 	engine_label.add_theme_color_override("font_color", Color(0.85, 0.93, 1.0))
 	hud.add_child(engine_label)
 	_update_hud()
+
+
+func _make_touch_control(layer: CanvasLayer, caption: String, action_name: String, touch_position: Vector2, radius: float) -> void:
+	var touch := TouchScreenButton.new()
+	touch.action = action_name
+	touch.position = touch_position
+	touch.passby_press = true
+	var circle := CircleShape2D.new()
+	circle.radius = radius
+	touch.shape = circle
+	touch.visibility_mode = TouchScreenButton.VISIBILITY_ALWAYS
+	layer.add_child(touch)
+
+	var visual := _make_box_control_visual(radius, Color(0.06, 0.13, 0.2, 0.78))
+	visual.position = touch_position
+	layer.add_child(visual)
+	var label := Label.new()
+	label.text = caption
+	label.position = touch_position - Vector2(radius, 14)
+	label.size = Vector2(radius * 2.0, 28)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 17)
+	label.add_theme_color_override("font_color", Color.WHITE)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(label)
+
+
+func _make_box_control_visual(radius: float, color: Color) -> ColorRect:
+	var visual := ColorRect.new()
+	visual.size = Vector2(radius * 2.0, radius * 2.0)
+	visual.position = Vector2(-radius, -radius)
+	visual.color = color
+	visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return visual
+
+
+func _cycle_camera() -> void:
+	camera_mode = (camera_mode + 1) % 3
 
 
 func _make_button(caption: String, width: float, height: float) -> Button:
