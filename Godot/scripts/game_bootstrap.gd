@@ -1146,8 +1146,8 @@ func _make_headlight(local_position: Vector3) -> SpotLight3D:
 
 
 func _create_traffic() -> void:
-	var colors := [Color(0.12, 0.35, 0.72), Color(0.78, 0.68, 0.12), Color(0.16, 0.48, 0.28), Color(0.62, 0.18, 0.12)]
-	for i in range(4):
+	var colors := [Color(0.12, 0.35, 0.72), Color(0.78, 0.68, 0.12), Color(0.16, 0.48, 0.28), Color(0.62, 0.18, 0.12), Color(0.78, 0.78, 0.74), Color(0.16, 0.17, 0.19)]
+	for i in range(6):
 		var vehicle := Node3D.new()
 		vehicle.name = "TrafficVehicle_%d" % i
 		vehicle.position = Vector3(-3.1 if i % 2 == 0 else 3.1, 0.0, -65.0 - float(i) * 85.0)
@@ -1157,6 +1157,19 @@ func _create_traffic() -> void:
 		add_child(vehicle)
 		_add_box(vehicle, Vector3(0, 0.75, 0), Vector3(1.8, 1.35, 3.8), colors[i])
 		_add_box(vehicle, Vector3(0, 1.35, -0.25), Vector3(1.55, 0.75, 1.8), Color(0.12, 0.2, 0.25))
+
+		# Windscreen, bumpers and visible front/rear lamps for passing traffic.
+		var windscreen := _add_box(vehicle, Vector3(0, 1.48, -1.02), Vector3(1.42, 0.52, 0.055), Color(0.16, 0.34, 0.42))
+		var glass := StandardMaterial3D.new()
+		glass.albedo_color = Color(0.16, 0.34, 0.42, 0.88)
+		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glass.roughness = 0.16
+		windscreen.material_override = glass
+		_add_box(vehicle, Vector3(0, 0.28, -1.94), Vector3(1.72, 0.16, 0.10), Color(0.42, 0.44, 0.45))
+		_add_box(vehicle, Vector3(0, 0.28, 1.94), Vector3(1.72, 0.16, 0.10), Color(0.42, 0.44, 0.45))
+		for side in [-1.0, 1.0]:
+			_add_box(vehicle, Vector3(side * 0.62, 0.86, -1.94), Vector3(0.28, 0.18, 0.055), Color(1.0, 0.91, 0.66))
+			_add_box(vehicle, Vector3(side * 0.62, 0.86, 1.94), Vector3(0.28, 0.18, 0.055), Color(0.82, 0.035, 0.025))
 		for side in [-1.0, 1.0]:
 			for z in [-1.25, 1.25]:
 				var wheel := MeshInstance3D.new()
