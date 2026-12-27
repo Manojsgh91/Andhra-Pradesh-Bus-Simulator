@@ -17,6 +17,7 @@ window/stretch/mode="canvas_items"
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="mobile"
+textures/vram_compression/import_etc2_astc=true
 textures/default_filters/use_nearest_mipmap_filter=false
 environment/defaults/default_clear_color=Color(0.42, 0.68, 0.86, 1)
 
@@ -41,4 +42,3 @@ steer_right={
 "events": [Object(InputEventKey,"physical_keycode":68), Object(InputEventKey,"physical_keycode":4194313)]
 }
 
-rendering/textures/vram_compression/import_etc2_astc=true
