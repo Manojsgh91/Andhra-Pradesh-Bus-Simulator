@@ -642,7 +642,7 @@ func _create_nuzvid_bus_terminal() -> void:
 	# Large roadside terminal with a forecourt, covered platforms, ticket office and destination signage.
 	var terminal := Node3D.new()
 	terminal.name = "NuzvidMajorBusStation"
-	terminal.position = Vector3(31.0, 0.0, -330.0)
+	terminal.position = Vector3(23.5, 0.0, -330.0)
 	add_child(terminal)
 	_add_box(terminal, Vector3(0, 0.10, 0), Vector3(42.0, 0.20, 52.0), Color(0.30, 0.32, 0.31))
 	_add_box(terminal, Vector3(-2.0, 0.16, 17.0), Vector3(34.0, 0.12, 15.0), Color(0.18, 0.19, 0.19))
@@ -847,7 +847,13 @@ func _create_bus() -> void:
 		for pillar_z: float in [-3.0, -1.45, 0.0, 1.45, 3.0]:
 			_add_box(bus_visual, Vector3(side * 1.12, 2.12, pillar_z), Vector3(0.12, 1.05, 0.13), Color(0.78, 0.12, 0.08))
 		for window_z: float in [-2.22, -0.72, 0.78, 2.22]:
-			_add_box(bus_visual, Vector3(side * 1.13, 2.13, window_z), Vector3(0.045, 0.78, 1.25), Color(0.055, 0.15, 0.21))
+			var side_glass := _add_box(bus_visual, Vector3(side * 1.13, 2.13, window_z), Vector3(0.045, 0.78, 1.25), Color(0.20, 0.43, 0.54, 0.42))
+			var glass_material := StandardMaterial3D.new()
+			glass_material.albedo_color = Color(0.20, 0.43, 0.54, 0.42)
+			glass_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			glass_material.metallic = 0.28
+			glass_material.roughness = 0.12
+			side_glass.material_override = glass_material
 	_add_box(bus_visual, Vector3(-1.05, 2.12, -3.38), Vector3(0.13, 1.0, 0.13), Color(0.78, 0.12, 0.08))
 	_add_box(bus_visual, Vector3(1.05, 2.12, -3.38), Vector3(0.13, 1.0, 0.13), Color(0.78, 0.12, 0.08))
 	_add_box(bus_visual, Vector3(0, 2.62, -3.38), Vector3(2.2, 0.12, 0.13), Color(0.78, 0.12, 0.08))
