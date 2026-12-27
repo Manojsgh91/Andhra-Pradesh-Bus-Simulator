@@ -23,6 +23,7 @@ public class PrototypeGameBootstrap : MonoBehaviour
     private readonly System.Collections.Generic.List<float> stopPositions = new System.Collections.Generic.List<float> { 38f, 205f, 372f };
     private int passengerCount;
     private int completedStops;
+    private int moneyEarned;
     private bool boardRequested;
     private bool nearBusStop;
 
@@ -115,16 +116,19 @@ public class PrototypeGameBootstrap : MonoBehaviour
             float z = stopPositions[stop];
             CreatePrimitive("Bus stop shelter " + (stop + 1), PrimitiveType.Cube, new Vector3(8, 1.6f, z), new Vector3(3.2f, 0.18f, 5), new Color(0.12f, 0.25f, 0.42f));
             CreatePrimitive("Bus stop marker " + (stop + 1), PrimitiveType.Cube, new Vector3(6.2f, 1.2f, z), new Vector3(0.12f, 2.4f, 0.12f), Color.gray);
-            if (stop == 0)
-            {
-                for (int i = 0; i < 4; i++)
-                {
-                    Transform passenger = CreatePrimitive("Waiting passenger", PrimitiveType.Capsule,
-                        new Vector3(7.2f + (i % 2) * 0.7f, 0.9f, z - 1.5f + (i / 2) * 1.1f),
-                        new Vector3(0.42f, 0.9f, 0.42f), i % 2 == 0 ? new Color(0.2f, 0.3f, 0.65f) : new Color(0.65f, 0.28f, 0.16f)).transform;
-                    waitingPassengers.Add(passenger);
-                }
-            }
+            if (stop == 0) SpawnPassengersAtStop(z);
+        }
+    }
+
+    private void SpawnPassengersAtStop(float stopZ)
+    {
+        waitingPassengers.Clear();
+        for (int i = 0; i < 4; i++)
+        {
+            Transform passenger = CreatePrimitive("Waiting passenger", PrimitiveType.Capsule,
+                new Vector3(7.2f + (i % 2) * 0.7f, 0.9f, stopZ - 1.5f + (i / 2) * 1.1f),
+                new Vector3(0.42f, 0.9f, 0.42f), i % 2 == 0 ? new Color(0.2f, 0.3f, 0.65f) : new Color(0.65f, 0.28f, 0.16f)).transform;
+            waitingPassengers.Add(passenger);
         }
     }
 
@@ -221,12 +225,16 @@ public class PrototypeGameBootstrap : MonoBehaviour
             nearBusStop = Mathf.Abs(bus.position.z - stopPositions[completedStops]) < 9f && speedKmh < 2f;
         if (nearBusStop && boardRequested)
         {
-            passengerCount += waitingPassengers.Count;
+            int boarded = waitingPassengers.Count;
+            passengerCount += boarded;
+            moneyEarned += boarded * 25;
             foreach (Transform passenger in waitingPassengers)
                 if (passenger != null) Destroy(passenger.gameObject);
             waitingPassengers.Clear();
             completedStops++;
             boardRequested = false;
+            if (completedStops < stopPositions.Count)
+                SpawnPassengersAtStop(stopPositions[completedStops]);
         }
 
         speedKmh = busBody.velocity.magnitude * 3.6f;
@@ -299,7 +307,7 @@ public class PrototypeGameBootstrap : MonoBehaviour
             buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = Mathf.Max(15, Screen.width / 50) };
         }
 
-        GUI.Box(new Rect(14, 14, 290, 132), "ANDHRA PRADESH BUS SIMULATOR\nSPEED  " + Mathf.RoundToInt(speedKmh) + " km/h\nPASSENGERS  " + passengerCount + "\nSTOPS  " + completedStops + "/" + stopPositions.Count, hudStyle);
+        GUI.Box(new Rect(14, 14, 310, 158), "ANDHRA PRADESH BUS SIMULATOR\nSPEED  " + Mathf.RoundToInt(speedKmh) + " km/h\nPASSENGERS  " + passengerCount + "\nSTOPS  " + completedStops + "/" + stopPositions.Count + "\nFARE EARNED  Rs. " + moneyEarned, hudStyle);
 
         float w = Mathf.Clamp(Screen.width * 0.17f, 105, 175);
         float h = Mathf.Clamp(Screen.height * 0.12f, 58, 95);
