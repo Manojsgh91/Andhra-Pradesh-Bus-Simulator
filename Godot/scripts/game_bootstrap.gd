@@ -22,6 +22,7 @@ var distance_label: Label
 
 
 func _ready() -> void:
+	_setup_input()
 	_create_environment()
 	_create_road()
 	_create_roadside()
@@ -63,6 +64,37 @@ func _physics_process(delta: float) -> void:
 	distance_travelled += absf(speed) * delta
 	_update_camera(delta)
 	_update_hud()
+
+
+func _setup_input() -> void:
+	_add_key_action("accelerate", KEY_W)
+	_add_key_action("accelerate", KEY_UP)
+	_add_key_action("brake", KEY_S)
+	_add_key_action("brake", KEY_DOWN)
+	_add_key_action("steer_left", KEY_A)
+	_add_key_action("steer_left", KEY_LEFT)
+	_add_key_action("steer_right", KEY_D)
+	_add_key_action("steer_right", KEY_RIGHT)
+
+
+func _add_key_action(action_name: String, keycode: Key) -> void:
+	if not InputMap.has_action(action_name):
+		InputMap.add_action(action_name)
+	var event := InputEventKey.new()
+	event.physical_keycode = keycode
+	InputMap.action_add_event(action_name, event)
+
+
+func _add_static_box(parent: Node, location: Vector3, dimensions: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.position = location
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = dimensions
+	collision.shape = shape
+	body.add_child(collision)
+	parent.add_child(body)
+	return body
 
 
 func _create_environment() -> void:
