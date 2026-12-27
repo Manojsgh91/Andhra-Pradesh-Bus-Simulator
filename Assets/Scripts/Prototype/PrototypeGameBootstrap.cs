@@ -1,0 +1,206 @@
+using UnityEngine;
+
+/// <summary>
+/// Self-contained first-playable prototype. Creates a simple Andhra-style highway,
+/// a drivable bus, chase camera and touch/keyboard controls at runtime.
+/// Uses built-in primitives only; no paid assets or packages required.
+/// </summary>
+public class PrototypeGameBootstrap : MonoBehaviour
+{
+    private Rigidbody busBody;
+    private Transform bus;
+    private Camera gameCamera;
+    private float throttle;
+    private float brake;
+    private float steer;
+    private float speedKmh;
+    private bool headlights;
+    private GUIStyle hudStyle;
+    private GUIStyle buttonStyle;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Launch()
+    {
+        if (FindObjectOfType<PrototypeGameBootstrap>() != null) return;
+        new GameObject("AP Bus Simulator Prototype").AddComponent<PrototypeGameBootstrap>();
+    }
+
+    private void Start()
+    {
+        Application.targetFrameRate = 60;
+        QualitySettings.vSyncCount = 0;
+        BuildWorld();
+        BuildBus();
+        BuildCamera();
+    }
+
+    private void BuildWorld()
+    {
+        RenderSettings.ambientLight = new Color(0.68f, 0.70f, 0.73f);
+        RenderSettings.fog = true;
+        RenderSettings.fogColor = new Color(0.70f, 0.76f, 0.80f);
+        RenderSettings.fogDensity = 0.0025f;
+
+        CreatePrimitive("Ground", PrimitiveType.Plane, new Vector3(0, -0.15f, 250), new Vector3(18, 1, 55), new Color(0.22f, 0.42f, 0.20f));
+        CreatePrimitive("Highway", PrimitiveType.Cube, new Vector3(0, -0.02f, 250), new Vector3(12, 0.12f, 520), new Color(0.16f, 0.17f, 0.18f));
+        for (int z = -10; z < 520; z += 18)
+        {
+            CreatePrimitive("Road centre marking", PrimitiveType.Cube, new Vector3(0, 0.055f, z), new Vector3(0.16f, 0.025f, 8), new Color(0.92f, 0.88f, 0.62f));
+            CreatePrimitive("Road edge", PrimitiveType.Cube, new Vector3(-5.75f, 0.055f, z), new Vector3(0.12f, 0.025f, 8), Color.white);
+            CreatePrimitive("Road edge", PrimitiveType.Cube, new Vector3(5.75f, 0.055f, z), new Vector3(0.12f, 0.025f, 8), Color.white);
+        }
+
+        for (int z = 8; z < 520; z += 22)
+        {
+            CreateTree(new Vector3(-9f - (z % 3), 0, z));
+            CreateTree(new Vector3(9f + (z % 4), 0, z + 8));
+        }
+
+        CreatePrimitive("Bus stop shelter", PrimitiveType.Cube, new Vector3(8, 1.6f, 38), new Vector3(3.2f, 0.18f, 5), new Color(0.12f, 0.25f, 0.42f));
+        CreatePrimitive("Bus stop sign", PrimitiveType.Cube, new Vector3(6.2f, 1.2f, 38), new Vector3(0.12f, 2.4f, 0.12f), Color.gray);
+        CreatePrimitive("Bus stop board", PrimitiveType.Cube, new Vector3(6.2f, 2.25f, 38), new Vector3(1.2f, 0.55f, 0.12f), new Color(0.9f, 0.65f, 0.08f));
+
+        GameObject sun = new GameObject("Sun");
+        Light light = sun.AddComponent<Light>();
+        light.type = LightType.Directional;
+        light.intensity = 1.15f;
+        sun.transform.rotation = Quaternion.Euler(48, -28, 0);
+    }
+
+    private void CreateTree(Vector3 position)
+    {
+        CreatePrimitive("Tree trunk", PrimitiveType.Cylinder, position + Vector3.up, new Vector3(0.28f, 1.1f, 0.28f), new Color(0.32f, 0.19f, 0.10f));
+        CreatePrimitive("Tree canopy", PrimitiveType.Sphere, position + Vector3.up * 2.6f, new Vector3(1.7f, 2.0f, 1.7f), new Color(0.12f, 0.34f, 0.15f));
+    }
+
+    private GameObject CreatePrimitive(string name, PrimitiveType type, Vector3 position, Vector3 scale, Color colour)
+    {
+        GameObject item = GameObject.CreatePrimitive(type);
+        item.name = name;
+        item.transform.position = position;
+        item.transform.localScale = scale;
+        Renderer renderer = item.GetComponent<Renderer>();
+        if (renderer != null)
+        {
+            renderer.material = new Material(Shader.Find("Standard"));
+            renderer.material.color = colour;
+        }
+        return item;
+    }
+
+    private void BuildBus()
+    {
+        bus = new GameObject("Prototype Andhra Passenger Bus").transform;
+        bus.position = new Vector3(0, 1.2f, 4);
+
+        GameObject chassis = CreatePrimitive("Bus body", PrimitiveType.Cube, bus.position, new Vector3(2.45f, 2.65f, 8.2f), new Color(0.82f, 0.12f, 0.08f));
+        chassis.transform.SetParent(bus, true);
+        chassis.transform.localPosition = new Vector3(0, 0.65f, 0);
+        chassis.GetComponent<Collider>().enabled = false;
+
+        GameObject lower = CreatePrimitive("Bus lower body", PrimitiveType.Cube, bus.position, new Vector3(2.5f, 0.55f, 8.25f), new Color(0.88f, 0.78f, 0.12f));
+        lower.transform.SetParent(bus, true);
+        lower.transform.localPosition = new Vector3(0, -0.75f, 0);
+        lower.GetComponent<Collider>().enabled = false;
+
+        for (int side = -1; side <= 1; side += 2)
+        {
+            for (int z = -3; z <= 3; z += 2)
+            {
+                GameObject window = CreatePrimitive("Passenger window", PrimitiveType.Cube, bus.position, new Vector3(0.035f, 0.9f, 1.45f), new Color(0.12f, 0.28f, 0.38f));
+                window.transform.SetParent(bus, true);
+                window.transform.localPosition = new Vector3(side * 1.235f, 1.05f, z);
+                window.GetComponent<Collider>().enabled = false;
+            }
+            for (int z = -3; z <= 3; z += 6)
+            {
+                GameObject wheel = CreatePrimitive("Tyre", PrimitiveType.Cylinder, bus.position, new Vector3(0.85f, 0.28f, 0.85f), Color.black);
+                wheel.transform.SetParent(bus, true);
+                wheel.transform.localPosition = new Vector3(side * 1.18f, -0.72f, z);
+                wheel.transform.localRotation = Quaternion.Euler(0, 0, 90);
+                wheel.GetComponent<Collider>().enabled = false;
+            }
+        }
+
+        BoxCollider collider = bus.gameObject.AddComponent<BoxCollider>();
+        collider.center = new Vector3(0, 0.1f, 0);
+        collider.size = new Vector3(2.35f, 2.5f, 8.0f);
+        busBody = bus.gameObject.AddComponent<Rigidbody>();
+        busBody.mass = 8500f;
+        busBody.drag = 0.12f;
+        busBody.angularDrag = 2.2f;
+        busBody.centerOfMass = new Vector3(0, -0.55f, 0);
+        busBody.interpolation = RigidbodyInterpolation.Interpolate;
+        busBody.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+    }
+
+    private void BuildCamera()
+    {
+        GameObject cameraObject = new GameObject("Bus chase camera");
+        gameCamera = cameraObject.AddComponent<Camera>();
+        cameraObject.AddComponent<AudioListener>();
+        gameCamera.fieldOfView = 68;
+        cameraObject.transform.position = bus.position + new Vector3(0, 5.5f, -10.5f);
+        cameraObject.transform.LookAt(bus.position + Vector3.up * 1.2f);
+    }
+
+    private void Update()
+    {
+        throttle = 0;
+        brake = 0;
+        steer = 0;
+
+        if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) throttle = 1;
+        if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) brake = 1;
+        if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) steer = -1;
+        if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) steer = 1;
+        if (Input.GetKeyDown(KeyCode.H)) headlights = !headlights;
+
+        speedKmh = busBody.velocity.magnitude * 3.6f;
+        Vector3 targetPosition = bus.position + bus.forward * -10.5f + Vector3.up * 5.2f;
+        gameCamera.transform.position = Vector3.Lerp(gameCamera.transform.position, targetPosition, Time.deltaTime * 4f);
+        gameCamera.transform.LookAt(bus.position + Vector3.up * 1.25f);
+    }
+
+    private void FixedUpdate()
+    {
+        if (busBody == null) return;
+        if (throttle > 0) busBody.AddForce(bus.forward * (throttle * 26000f), ForceMode.Force);
+        if (brake > 0)
+        {
+            busBody.velocity = Vector3.Lerp(busBody.velocity, Vector3.zero, brake * Time.fixedDeltaTime * 2.8f);
+        }
+        float speedFactor = Mathf.Clamp01(busBody.velocity.magnitude / 2.5f);
+        if (Mathf.Abs(steer) > 0.01f && speedFactor > 0.01f)
+        {
+            Quaternion turn = Quaternion.Euler(0, steer * 24f * speedFactor * Time.fixedDeltaTime, 0);
+            busBody.MoveRotation(busBody.rotation * turn);
+        }
+        Vector3 localVelocity = bus.transform.InverseTransformDirection(busBody.velocity);
+        localVelocity.x = Mathf.Lerp(localVelocity.x, 0, Time.fixedDeltaTime * 2f);
+        busBody.velocity = bus.transform.TransformDirection(localVelocity);
+    }
+
+    private void OnGUI()
+    {
+        if (hudStyle == null)
+        {
+            hudStyle = new GUIStyle(GUI.skin.box) { fontSize = Mathf.Max(16, Screen.width / 45), alignment = TextAnchor.MiddleLeft, normal = { textColor = Color.white } };
+            buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = Mathf.Max(15, Screen.width / 50) };
+        }
+
+        GUI.Box(new Rect(14, 14, 250, 100), "ANDHRA PRADESH BUS SIMULATOR\nSPEED  " + Mathf.RoundToInt(speedKmh) + " km/h\nGEAR  " + (brake > 0 ? "BRAKING" : "DRIVE"), hudStyle);
+
+        float w = Mathf.Clamp(Screen.width * 0.17f, 105, 175);
+        float h = Mathf.Clamp(Screen.height * 0.12f, 58, 95);
+        if (GUI.RepeatButton(new Rect(18, Screen.height - h - 20, w, h), "LEFT", buttonStyle)) steer = -1;
+        if (GUI.RepeatButton(new Rect(28 + w, Screen.height - h - 20, w, h), "RIGHT", buttonStyle)) steer = 1;
+        if (GUI.RepeatButton(new Rect(Screen.width - w - 18, Screen.height - h - 20, w, h), "ACCELERATE", buttonStyle)) throttle = 1;
+        if (GUI.RepeatButton(new Rect(Screen.width - w - 18, Screen.height - (h * 2) - 30, w, h), "BRAKE", buttonStyle)) brake = 1;
+        if (GUI.Button(new Rect(Screen.width - w - 18, 18, w, 48), headlights ? "LIGHTS ON" : "LIGHTS", buttonStyle))
+        {
+            headlights = !headlights;
+            RenderSettings.ambientIntensity = headlights ? 1.35f : 1f;
+        }
+    }
+}
