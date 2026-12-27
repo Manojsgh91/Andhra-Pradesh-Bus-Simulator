@@ -654,6 +654,7 @@ func _create_mobile_ui() -> void:
 	layer.add_child(save_label)
 	var pause_button := _make_button("Ⅱ", 58, 48)
 	pause_button.position = Vector2(screen.x - 72, 82)
+	pause_button.process_mode = Node.PROCESS_MODE_ALWAYS
 	layer.add_child(pause_button)
 	pause_button.pressed.connect(_toggle_pause)
 	door_button = _make_button("DOOR", 82, 42)
@@ -849,6 +850,8 @@ func _refuel_bus() -> void:
 func _toggle_pause() -> void:
 	game_paused = not game_paused
 	get_tree().paused = game_paused
+	if save_label:
+		save_label.text = "GAME PAUSED" if game_paused else "CAREER  |  STOPS: %d" % completed_stops
 
 
 func _notification(what: int) -> void:
