@@ -34,6 +34,9 @@ var current_gear := 1
 var fuel_percent := 100.0
 var headlight_left: SpotLight3D
 var headlight_right: SpotLight3D
+var world_environment: Environment
+var sun_light: DirectionalLight3D
+var day_cycle_time := 0.0
 var stop_names := ["VIJAYAWADA", "GUNTUR", "TENALI", "ONGOLE"]
 
 
@@ -81,6 +84,7 @@ func _physics_process(delta: float) -> void:
 
 	distance_travelled += absf(speed) * delta
 	_update_engine(delta, throttle)
+	_update_day_night(delta)
 	if stop_zone and not stop_served and speed < 0.8:
 		_board_passengers()
 	_update_traffic(delta)
@@ -122,6 +126,7 @@ func _add_static_box(parent: Node, location: Vector3, dimensions: Vector3) -> St
 func _create_environment() -> void:
 	var world := WorldEnvironment.new()
 	var environment := Environment.new()
+	world_environment = environment
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
@@ -137,11 +142,11 @@ func _create_environment() -> void:
 	world.environment = environment
 	add_child(world)
 
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
-	sun.light_energy = 1.15
-	sun.shadow_enabled = true
-	add_child(sun)
+	sun_light = DirectionalLight3D.new()
+	sun_light.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
+	sun_light.light_energy = 1.15
+	sun_light.shadow_enabled = true
+	add_child(sun_light)
 
 
 func _create_road() -> void:
@@ -469,3 +474,21 @@ func _update_hud() -> void:
 		route_label.text = "NEXT: %s  |  PASSENGERS: %d  |  FARE: ₹%d" % [stop_names[current_stop_index], passenger_count, fare_earned]
 	if engine_label:
 		engine_label.text = "GEAR %d  |  RPM %04d  |  FUEL %.1f%%" % [current_gear, int(engine_rpm), fuel_percent]
+
+
+func _update_day_night(delta: float) -> void:
+	# A complete in-game day lasts five real-world minutes.
+	day_cycle_time = fmod(day_cycle_time + delta / 300.0, 1.0)
+	var sun_angle := day_cycle_time * TAU - PI * 0.5
+	var daylight := clampf(sin(sun_angle) * 1.25 + 0.18, 0.035, 1.0)
+	if sun_light:
+		sun_light.rotation_degrees.x = -rad_to_deg(sun_angle)
+		sun_light.light_energy = daylight * 1.35
+		sun_light.visible = daylight > 0.045
+	if world_environment:
+		world_environment.ambient_light_energy = 0.12 + daylight * 0.62
+		world_environment.background_energy_multiplier = 0.25 + daylight * 0.75
+	if daylight < 0.22 and not headlights_on:
+		_toggle_headlights()
+	elif daylight >= 0.28 and headlights_on:
+		_toggle_headlights()
