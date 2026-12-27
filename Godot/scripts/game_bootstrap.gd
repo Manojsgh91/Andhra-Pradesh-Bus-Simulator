@@ -636,8 +636,9 @@ func _check_traffic_collision(delta: float) -> void:
 	if collision_cooldown > 0.0:
 		return
 	for vehicle in traffic_vehicles:
-		var relative := vehicle.global_position - bus.global_position
-		if absf(relative.z) < 3.5 and absf(relative.x) < 2.25 and absf(relative.y) < 2.0:
+		# Evaluate clearance in the bus's local frame so impacts remain correct while turning.
+		var relative := bus.to_local(vehicle.global_position)
+		if absf(relative.z) < 3.8 and absf(relative.x) < 2.15 and absf(relative.y) < 2.0:
 			speed = minf(speed, 2.0)
 			collision_count += 1
 			wallet_balance = maxi(0, wallet_balance - 100)
@@ -1295,11 +1296,14 @@ func _create_mobile_ui() -> void:
 	add_child(layer)
 	var screen := get_viewport().get_visible_rect().size
 
-	# LEFT SIDE: steering, accelerator and brake. Right-side panel is reserved for vehicle functions.
-	_make_touch_control(layer, "◀", "steer_left", Vector2(58, screen.y - 82), 38)
-	_make_touch_control(layer, "▶", "steer_right", Vector2(148, screen.y - 82), 38)
-	_make_touch_control(layer, "BRAKE", "brake", Vector2(244, screen.y - 82), 38)
-	_make_touch_control(layer, "ACCEL", "accelerate", Vector2(338, screen.y - 82), 38)
+	# LEFT SIDE: proportional placement keeps every driving control on-screen on narrow phones.
+	# TouchScreenButton inputs remain independent, so steering and throttle can be held together.
+	var drive_radius := clampf(screen.x * 0.075, 29.0, 42.0)
+	var drive_y := screen.y - drive_radius - 28.0
+	_make_touch_control(layer, "◀", "steer_left", Vector2(screen.x * 0.09, drive_y), drive_radius)
+	_make_touch_control(layer, "▶", "steer_right", Vector2(screen.x * 0.21, drive_y), drive_radius)
+	_make_touch_control(layer, "BRAKE", "brake", Vector2(screen.x * 0.33, drive_y), drive_radius)
+	_make_touch_control(layer, "ACCEL", "accelerate", Vector2(screen.x * 0.45, drive_y), drive_radius)
 
 	# RIGHT SIDE: vehicle functions grouped vertically, away from the road centre.
 	var control_x := screen.x - 104.0
