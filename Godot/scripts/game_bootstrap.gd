@@ -770,6 +770,19 @@ func _create_nuzvid_bus_terminal() -> void:
 func _on_stop_body_entered(body: Node3D) -> void:
 	if body == bus:
 		stop_zone = true
+		if not stop_served:
+			_announce_upcoming_stop()
+
+
+func _announce_upcoming_stop() -> void:
+	var town := stop_names[current_stop_index]
+	var announcements := [
+		"ప్రకటన: తదుపరి స్టాప్ %s. దిగే ప్రయాణికులు సిద్ధంగా ఉండండి." % town,
+		"Announcement: We are arriving at %s bus stop. Please prepare to alight." % town,
+		"ప్రకటన: %s బస్టాండ్ వచ్చింది. దయచేసి మీ సామాను తీసుకోండి." % town
+	]
+	_show_passenger_dialogue(announcements[dialogue_index % announcements.size()])
+	dialogue_index += 1
 
 
 func _on_stop_body_exited(body: Node3D) -> void:
