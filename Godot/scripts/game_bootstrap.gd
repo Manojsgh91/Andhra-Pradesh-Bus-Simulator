@@ -372,7 +372,7 @@ func _create_mobile_ui() -> void:
 	panel.anchor_top = 1.0
 	panel.anchor_right = 1.0
 	panel.anchor_bottom = 1.0
-	panel.offset_top = -118.0
+	panel.offset_top = -190.0
 	panel.add_theme_stylebox_override("panel", _panel_style())
 	layer.add_child(panel)
 
