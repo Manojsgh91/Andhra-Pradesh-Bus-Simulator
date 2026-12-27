@@ -1,26 +1,35 @@
-# Andhra Pradesh Bus Simulator — Godot edition
+# Andhra Pradesh Bus Simulator — Godot Android edition
 
-This is the Godot 4 migration workspace. The original Unity project remains preserved in the repository root and under `Assets/`, `Packages/`, and `ProjectSettings/`.
+The Godot 4 project is developed on the `godot-android` branch. The original Unity project is preserved separately in the repository.
 
 ## Open the project
-1. Install the free Godot 4 editor.
-2. Import the `Godot/project.godot` file.
-3. Run the main scene.
+1. Install the free Godot 4.4 editor on a supported computer.
+2. Import `Godot/project.godot`.
+3. Run `Godot/scenes/main.tscn`.
 
-## Prototype controls
-- W / Up: accelerate
-- S / Down: brake
-- A / Left: steer left
-- D / Right: steer right
-- Touch controls are displayed along the bottom of the screen on mobile.
+## Current prototype features
+- 3D coach prototype with right-hand-drive cockpit, steering wheel, passenger seats, luggage racks, door and wheels.
+- Third-person, close-follow, cockpit and front-facing camera modes.
+- Keyboard and multitouch Android driving controls.
+- Acceleration, braking, reverse, handbrake, steering, indicators, headlights and horn.
+- Andhra-inspired roadside settlement, fields, highway signs, kilometre stones, toll-plaza landmark and bus-stop shelters.
+- Traffic vehicles, basic collision response, visible waiting passengers and stop boarding.
+- Passenger fares, wallet, fuel use, refuelling and saved career progress.
+- Day/night cycle and clear, rain and fog weather modes.
+- Speed, distance, route, gear, RPM, fuel and fare HUD.
+- GitHub Actions workflow for headless project validation and Android debug APK export.
 
-## Current prototype scope
-- Procedurally created test road and roadside trees.
-- Basic 3D bus body, wheels, chase camera and sun lighting.
-- Keyboard and touch driving controls.
-- Speed and distance HUD.
+## Mobile controls
+The screen includes independent left/right steering and accelerator/brake touch areas. Secondary controls are grouped separately: reverse, handbrake, indicators, lights, door, weather, horn, save and refuel. Use CAMERA to cycle viewpoints. The door must be opened while stopped before passengers board.
 
-## Important
-This is a first playable foundation, not a finished simulator. The bus model is a temporary procedural placeholder. Real Indian bus models, detailed Andhra Pradesh environments, traffic, passenger systems, route progression, sound, weather, and optimisation will be added in later milestones.
+## Build
+GitHub Actions validates the project and exports a debug APK using Godot 4.4 Android export templates and Android SDK build tools. Open the repository's Actions tab, choose a successful `Godot Android Prototype` run, then download the `APBS-Android-debug` artifact.
 
-The project targets Android. A reproducible Android export requires matching Godot export templates and Android build tools. Godot supports headless command-line export for CI; see the official [Android export guide](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_android.html) and [command-line export guide](https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html).
+## Known limitations
+This is still an evolving prototype, not a finished commercial simulator. The bus, passengers, traffic, buildings and scenery are currently procedural placeholder 3D models; they are not licensed, high-detail production assets. Traffic AI, vehicle handling, passenger animations, route map, menus, audio, accessibility, performance tuning and extensive device testing remain to be developed. A successful headless validation or APK export does not replace testing on a real Android device.
+
+## Project principles
+- Preserve the original Unity project.
+- Prefer free/open-source tooling and assets with clear commercial-use licences.
+- Do not add paid services, assets or subscriptions without approval.
+- Do not claim gameplay or device testing that has not actually been performed.
