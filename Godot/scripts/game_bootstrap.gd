@@ -1077,11 +1077,11 @@ func _toggle_headlights() -> void:
 
 func _create_camera() -> void:
 	camera = Camera3D.new()
-	camera.current = true
 	camera.fov = 72.0
 	camera.near = 0.08
 	camera.far = 1800.0
 	add_child(camera)
+	camera.make_current()
 	camera.global_position = bus.global_position + Vector3(0, 5.4, 10.5)
 	camera.look_at(bus.global_position + Vector3(0, 1.2, -3.0), Vector3.UP)
 
