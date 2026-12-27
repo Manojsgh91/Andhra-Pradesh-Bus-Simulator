@@ -165,7 +165,7 @@ func _create_roadside() -> void:
 
 
 func _create_bus_stops() -> void:
-	var positions := [-130.0, -350.0, -570.0]
+	var positions := [-130.0, -350.0, -570.0, -790.0]
 	for i in range(positions.size()):
 		var stop := Area3D.new()
 		stop.name = "BusStop_%d" % i
@@ -196,6 +196,7 @@ func _on_stop_body_entered(body: Node3D) -> void:
 func _on_stop_body_exited(body: Node3D) -> void:
 	if body == bus:
 		stop_zone = false
+		stop_served = false
 
 
 func _board_passengers() -> void:
@@ -206,7 +207,6 @@ func _board_passengers() -> void:
 	current_stop_index += 1
 	if current_stop_index >= stop_names.size():
 		current_stop_index = 0
-	stop_served = false
 	_update_hud()
 
 
