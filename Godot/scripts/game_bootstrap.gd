@@ -33,6 +33,7 @@ var stop_served := false
 var current_stop_index := 0
 var traffic_vehicles: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
+var traffic_directions: Array[float] = []
 var headlights_on := false
 var engine_rpm := 750.0
 var current_gear := 1
@@ -667,6 +668,7 @@ func _create_traffic() -> void:
 		var vehicle := Node3D.new()
 		vehicle.name = "TrafficVehicle_%d" % i
 		vehicle.position = Vector3(-3.1 if i % 2 == 0 else 3.1, 0.0, -65.0 - float(i) * 85.0)
+		var direction := -1.0 if i % 2 == 0 else 1.0
 		add_child(vehicle)
 		_add_box(vehicle, Vector3(0, 0.75, 0), Vector3(1.8, 1.35, 3.8), colors[i])
 		_add_box(vehicle, Vector3(0, 1.35, -0.25), Vector3(1.55, 0.75, 1.8), Color(0.12, 0.2, 0.25))
@@ -683,14 +685,17 @@ func _create_traffic() -> void:
 				vehicle.add_child(wheel)
 		traffic_vehicles.append(vehicle)
 		traffic_speeds.append(10.0 + float(i % 3) * 2.0)
+		traffic_directions.append(direction)
 
 
 func _update_traffic(delta: float) -> void:
 	for i in range(traffic_vehicles.size()):
 		var vehicle := traffic_vehicles[i]
-		vehicle.position.z -= traffic_speeds[i] * delta
-		if vehicle.position.z < bus.position.z - 45.0:
+		vehicle.position.z += traffic_directions[i] * traffic_speeds[i] * delta
+		if traffic_directions[i] < 0.0 and vehicle.position.z < bus.position.z - 45.0:
 			vehicle.position.z = bus.position.z - 260.0 - float(i) * 18.0
+		elif traffic_directions[i] > 0.0 and vehicle.position.z > bus.position.z + 45.0:
+			vehicle.position.z = bus.position.z - 300.0 - float(i) * 24.0
 
 
 func _toggle_headlights() -> void:
