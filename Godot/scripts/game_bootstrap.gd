@@ -61,6 +61,7 @@ var passenger_dialogue_label: Label
 var passenger_dialogue_timer := 0.0
 var ambient_dialogue_timer := 18.0
 var dialogue_index := 0
+var passenger_animation_time := 0.0
 var road_signs: Array[Node3D] = []
 var fuel_station_zones: Array[Vector3] = []
 var refuel_status_label: Label
@@ -204,6 +205,7 @@ func _physics_process(delta: float) -> void:
 	_update_camera(delta)
 	_update_wipers(delta)
 	_update_horn(delta)
+	_update_passenger_animations(delta)
 	_update_hud()
 
 
@@ -799,6 +801,16 @@ func _board_passengers() -> void:
 	_update_hud()
 	_save_progress()
 
+
+
+func _update_passenger_animations(delta: float) -> void:
+	passenger_animation_time += delta
+	for i in range(onboard_passenger_nodes.size()):
+		var passenger := onboard_passenger_nodes[i]
+		if is_instance_valid(passenger):
+			var phase := passenger_animation_time * 1.7 + float(i) * 0.83
+			passenger.position.y = sin(phase) * 0.018
+			passenger.rotation.y = sin(phase * 0.45) * 0.035
 
 
 func _show_boarding_conversation(boarded: int) -> void:
