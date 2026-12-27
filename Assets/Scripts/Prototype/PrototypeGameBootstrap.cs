@@ -17,6 +17,8 @@ public class PrototypeGameBootstrap : MonoBehaviour
     private bool headlights;
     private GUIStyle hudStyle;
     private GUIStyle buttonStyle;
+    private readonly System.Collections.Generic.List<Transform> traffic = new System.Collections.Generic.List<Transform>();
+    private readonly System.Collections.Generic.List<Light> lamps = new System.Collections.Generic.List<Light>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Launch()
@@ -32,6 +34,8 @@ public class PrototypeGameBootstrap : MonoBehaviour
         BuildWorld();
         BuildBus();
         BuildCamera();
+        BuildTrafficAndStop();
+        BuildHeadlights();
     }
 
     private void BuildWorld()
@@ -86,6 +90,49 @@ public class PrototypeGameBootstrap : MonoBehaviour
             renderer.material.color = colour;
         }
         return item;
+    }
+
+
+    private void BuildTrafficAndStop()
+    {
+        Color[] colours = { new Color(0.15f, 0.34f, 0.72f), new Color(0.72f, 0.7f, 0.62f), new Color(0.72f, 0.16f, 0.08f) };
+        for (int i = 0; i < 5; i++)
+        {
+            Transform car = CreatePrimitive("Traffic vehicle", PrimitiveType.Cube,
+                new Vector3(i % 2 == 0 ? -2.5f : 2.5f, 0.62f, 52 + i * 72),
+                new Vector3(1.7f, 1.1f, 3.4f), colours[i % colours.Length]).transform;
+            traffic.Add(car);
+        }
+
+        for (int i = 0; i < 4; i++)
+        {
+            CreatePrimitive("Passenger waiting at bus stop", PrimitiveType.Capsule,
+                new Vector3(7.2f + (i % 2) * 0.7f, 0.9f, 35 + (i / 2) * 1.4f),
+                new Vector3(0.42f, 0.9f, 0.42f), i % 2 == 0 ? new Color(0.2f, 0.3f, 0.65f) : new Color(0.65f, 0.28f, 0.16f));
+        }
+    }
+
+    private void BuildHeadlights()
+    {
+        for (int side = -1; side <= 1; side += 2)
+        {
+            GameObject lampObject = new GameObject("Bus headlight");
+            lampObject.transform.SetParent(bus, false);
+            lampObject.transform.localPosition = new Vector3(side * 0.72f, -0.05f, 4.12f);
+            Light lamp = lampObject.AddComponent<Light>();
+            lamp.type = LightType.Spot;
+            lamp.range = 32f;
+            lamp.spotAngle = 48f;
+            lamp.intensity = 0f;
+            lamps.Add(lamp);
+        }
+    }
+
+    private void SetHeadlights(bool enabled)
+    {
+        headlights = enabled;
+        foreach (Light lamp in lamps)
+            if (lamp != null) lamp.intensity = headlights ? 2.2f : 0f;
     }
 
     private void BuildBus()
@@ -166,6 +213,12 @@ public class PrototypeGameBootstrap : MonoBehaviour
         if (brake > 0)
         {
             busBody.velocity = Vector3.Lerp(busBody.velocity, Vector3.zero, brake * Time.fixedDeltaTime * 2.8f);
+        }
+        foreach (Transform vehicle in traffic)
+        {
+            vehicle.position += Vector3.forward * (7f * Time.fixedDeltaTime);
+            if (vehicle.position.z > bus.position.z + 145f)
+                vehicle.position = new Vector3(vehicle.position.x, vehicle.position.y, bus.position.z - 75f);
         }
         float speedFactor = Mathf.Clamp01(busBody.velocity.magnitude / 2.5f);
         if (Mathf.Abs(steer) > 0.01f && speedFactor > 0.01f)
