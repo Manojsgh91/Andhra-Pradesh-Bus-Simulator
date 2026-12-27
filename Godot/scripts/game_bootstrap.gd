@@ -486,7 +486,48 @@ func _create_bus_stops() -> void:
 		stop_sign.position = Vector3(13.1, 3.3, positions[i] - 0.08)
 		stop_sign.modulate = Color(1.0, 0.94, 0.78)
 		add_child(stop_sign)
+		if i != 1:
+			_create_regional_bus_station(stop_names[i], positions[i])
 
+
+func _create_regional_bus_station(town_name: String, station_z: float) -> void:
+	# Mid-sized regional bus station for each town apart from the flagship Nuzvid terminal.
+	var station := Node3D.new()
+	station.name = town_name.capitalize().replace(" ", "") + "BusStation"
+	station.position = Vector3(17.0, 0.0, station_z)
+	add_child(station)
+	_add_box(station, Vector3(0, 0.10, 0), Vector3(25.0, 0.20, 29.0), Color(0.34, 0.36, 0.35))
+	_add_box(station, Vector3(0, 4.1, -1.0), Vector3(24.0, 0.3, 26.0), Color(0.72, 0.10, 0.07))
+	for x: float in [-11.0, -3.5, 4.0, 11.0]:
+		for z: float in [-12.0, 10.0]:
+			_add_box(station, Vector3(x, 2.0, z), Vector3(0.28, 4.0, 0.28), Color(0.80, 0.78, 0.70))
+	for bay in range(3):
+		var bay_x := -8.0 + float(bay) * 8.0
+		_add_box(station, Vector3(bay_x, 0.22, 2.0), Vector3(6.6, 0.16, 17.0), Color(0.48, 0.49, 0.46))
+		var bay_label := Label3D.new()
+		bay_label.text = "BAY %d" % (bay + 1)
+		bay_label.font_size = 22
+		bay_label.pixel_size = 0.014
+		bay_label.position = Vector3(bay_x, 3.55, 11.0)
+		bay_label.modulate = Color(1.0, 0.94, 0.76)
+		station.add_child(bay_label)
+		_add_box(station, Vector3(bay_x, 0.72, -6.0), Vector3(2.8, 0.16, 0.5), Color(0.14, 0.20, 0.24))
+		_add_box(station, Vector3(bay_x, 1.15, -6.2), Vector3(2.8, 0.7, 0.14), Color(0.14, 0.20, 0.24))
+	_add_box(station, Vector3(13.0, 1.4, -7.0), Vector3(3.2, 2.6, 4.2), Color(0.78, 0.72, 0.60))
+	var town_board := Label3D.new()
+	town_board.text = town_name + " BUS STATION"
+	town_board.font_size = 30
+	town_board.pixel_size = 0.014
+	town_board.position = Vector3(0, 4.8, 13.2)
+	town_board.modulate = Color(1.0, 0.94, 0.72)
+	station.add_child(town_board)
+	var office_board := Label3D.new()
+	office_board.text = "TICKETS  |  ENQUIRY"
+	office_board.font_size = 18
+	office_board.pixel_size = 0.012
+	office_board.position = Vector3(13.0, 2.8, -4.7)
+	office_board.modulate = Color.WHITE
+	station.add_child(office_board)
 
 
 func _create_nuzvid_bus_terminal() -> void:
@@ -557,7 +598,7 @@ func _create_nuzvid_bus_terminal() -> void:
 	road_board.text = "NUZVID  ->  BUS STATION"
 	road_board.font_size = 38
 	road_board.pixel_size = 0.014
-	road_board.position = Vector3(13.0, 5.2, -1860.0)
+	road_board.position = Vector3(13.0, 5.2, -300.0)
 	road_board.modulate = Color(1.0, 0.95, 0.72)
 	add_child(road_board)
 
