@@ -54,6 +54,11 @@ var collision_count := 0
 var save_label: Label
 var pause_overlay: ColorRect
 var game_paused := false
+var game_started := false
+var menu_overlay: Panel
+var menu_title: Label
+var menu_message: Label
+var start_button: Button
 var headlight_left: SpotLight3D
 var headlight_right: SpotLight3D
 var brake_lamps: Array[MeshInstance3D] = []
@@ -93,7 +98,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if bus == null:
+	if bus == null or not game_started or game_paused:
 		return
 
 	var throttle := Input.is_action_pressed("accelerate") or accel_pressed
@@ -795,6 +800,7 @@ func _update_camera(delta: float) -> void:
 
 func _create_mobile_ui() -> void:
 	var layer := CanvasLayer.new()
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
 	var screen := get_viewport().get_visible_rect().size
 	# TouchScreenButton supports independent simultaneous fingers. Regular Buttons
@@ -909,6 +915,62 @@ func _create_mobile_ui() -> void:
 	engine_label.add_theme_color_override("font_color", Color(0.85, 0.93, 1.0))
 	hud.add_child(engine_label)
 	_update_hud()
+	_create_menu_overlay(layer, screen)
+
+
+func _create_menu_overlay(layer: CanvasLayer, screen: Vector2) -> void:
+	menu_overlay = Panel.new()
+	menu_overlay.position = screen * 0.5 - Vector2(190, 170)
+	menu_overlay.size = Vector2(380, 340)
+	menu_overlay.z_index = 20
+	menu_overlay.add_theme_stylebox_override("panel", _button_style(Color(0.025, 0.055, 0.09, 0.97)))
+	layer.add_child(menu_overlay)
+	var content := VBoxContainer.new()
+	content.position = Vector2(24, 22)
+	content.size = Vector2(332, 296)
+	content.add_theme_constant_override("separation", 14)
+	menu_overlay.add_child(content)
+	menu_title = Label.new()
+	menu_title.text = "ANDHRA PRADESH\nBUS SIMULATOR"
+	menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu_title.add_theme_font_size_override("font_size", 26)
+	menu_title.add_theme_color_override("font_color", Color(1.0, 0.84, 0.42))
+	content.add_child(menu_title)
+	menu_message = Label.new()
+	menu_message.text = "INTERCITY SERVICE  •  ANDHRA ROUTE"
+	menu_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu_message.add_theme_font_size_override("font_size", 14)
+	menu_message.add_theme_color_override("font_color", Color(0.84, 0.9, 0.94))
+	content.add_child(menu_message)
+	start_button = _make_button("START DRIVING", 300, 54)
+	start_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	content.add_child(start_button)
+	start_button.pressed.connect(_start_or_resume_game)
+	var menu_help := Label.new()
+	menu_help.text = "Stop at bus stands, open the door\nand collect passengers and fares."
+	menu_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu_help.add_theme_font_size_override("font_size", 14)
+	menu_help.add_theme_color_override("font_color", Color(0.75, 0.82, 0.88))
+	content.add_child(menu_help)
+	var exit_hint := Label.new()
+	exit_hint.text = "CAMERA button changes driving views"
+	exit_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	exit_hint.add_theme_font_size_override("font_size", 13)
+	exit_hint.add_theme_color_override("font_color", Color(0.68, 0.75, 0.8))
+	content.add_child(exit_hint)
+	menu_overlay.visible = true
+
+
+func _start_or_resume_game() -> void:
+	game_started = true
+	game_paused = false
+	get_tree().paused = false
+	if menu_overlay:
+		menu_overlay.visible = false
+	if start_button:
+		start_button.text = "RESUME"
+
+
 
 
 func _make_touch_control(layer: CanvasLayer, caption: String, action_name: String, touch_position: Vector2, radius: float) -> void:
@@ -1088,8 +1150,18 @@ func _refuel_bus() -> void:
 
 
 func _toggle_pause() -> void:
+	if not game_started:
+		return
 	game_paused = not game_paused
 	get_tree().paused = game_paused
+	if menu_overlay:
+		menu_overlay.visible = game_paused
+	if menu_title:
+		menu_title.text = "PAUSED"
+	if menu_message:
+		menu_message.text = "YOUR SERVICE IS PAUSED"
+	if start_button:
+		start_button.text = "RESUME DRIVING"
 	if save_label:
 		save_label.text = "GAME PAUSED" if game_paused else "CAREER  |  STOPS: %d" % completed_stops
 
