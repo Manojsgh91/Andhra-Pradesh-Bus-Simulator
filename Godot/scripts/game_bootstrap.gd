@@ -1,0 +1,284 @@
+extends Node3D
+
+const ROAD_LENGTH := 900.0
+const ROAD_WIDTH := 14.0
+const MAX_SPEED := 29.0
+const ACCELERATION := 8.0
+const BRAKE_POWER := 18.0
+const STEERING_RATE := 0.78
+
+var bus: CharacterBody3D
+var bus_visual: Node3D
+var camera: Camera3D
+var speed := 0.0
+var steering := 0.0
+var distance_travelled := 0.0
+var accel_pressed := false
+var brake_pressed := false
+var left_pressed := false
+var right_pressed := false
+var speed_label: Label
+var distance_label: Label
+
+
+func _ready() -> void:
+	_create_environment()
+	_create_road()
+	_create_roadside()
+	_create_bus()
+	_create_camera()
+	_create_mobile_ui()
+
+
+func _physics_process(delta: float) -> void:
+	if bus == null:
+		return
+
+	var throttle := Input.is_action_pressed("accelerate") or accel_pressed
+	var braking := Input.is_action_pressed("brake") or brake_pressed
+	var left := Input.is_action_pressed("steer_left") or left_pressed
+	var right := Input.is_action_pressed("steer_right") or right_pressed
+
+	if throttle:
+		speed = move_toward(speed, MAX_SPEED, ACCELERATION * delta)
+	elif braking:
+		speed = move_toward(speed, 0.0, BRAKE_POWER * delta)
+	else:
+		speed = move_toward(speed, 0.0, 1.25 * delta)
+
+	var steer_input := float(right) - float(left)
+	steering = move_toward(steering, steer_input, 2.8 * delta)
+	if absf(speed) > 0.15:
+		bus.rotation.y -= steering * STEERING_RATE * delta * clampf(speed / MAX_SPEED, 0.18, 1.0)
+
+	var forward := -bus.global_transform.basis.z
+	bus.velocity.x = forward.x * speed
+	bus.velocity.z = forward.z * speed
+	if not bus.is_on_floor():
+		bus.velocity.y -= 9.8 * delta
+	else:
+		bus.velocity.y = -0.2
+	bus.move_and_slide()
+
+	distance_travelled += absf(speed) * delta
+	_update_camera(delta)
+	_update_hud()
+
+
+func _create_environment() -> void:
+	var world := WorldEnvironment.new()
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_SKY
+	environment.sky = Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.16, 0.39, 0.68)
+	sky_material.sky_horizon_color = Color(0.68, 0.82, 0.91)
+	sky_material.ground_bottom_color = Color(0.19, 0.22, 0.15)
+	sky_material.ground_horizon_color = Color(0.55, 0.61, 0.47)
+	environment.sky.sky_material = sky_material
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.72, 0.78, 0.86)
+	environment.ambient_light_energy = 0.65
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	world.environment = environment
+	add_child(world)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
+	sun.light_energy = 1.15
+	sun.shadow_enabled = true
+	add_child(sun)
+
+
+func _create_road() -> void:
+	_add_box(self, Vector3(0, -0.55, -ROAD_LENGTH * 0.5), Vector3(100, 1, ROAD_LENGTH), Color(0.28, 0.43, 0.22))
+	_add_box(self, Vector3(0, -0.03, -ROAD_LENGTH * 0.5), Vector3(ROAD_WIDTH, 0.12, ROAD_LENGTH), Color(0.12, 0.13, 0.14))
+	_add_box(self, Vector3(-ROAD_WIDTH * 0.5 + 0.18, 0.045, -ROAD_LENGTH * 0.5), Vector3(0.12, 0.025, ROAD_LENGTH), Color(0.92, 0.88, 0.72))
+	_add_box(self, Vector3(ROAD_WIDTH * 0.5 - 0.18, 0.045, -ROAD_LENGTH * 0.5), Vector3(0.12, 0.025, ROAD_LENGTH), Color(0.92, 0.88, 0.72))
+	for z in range(-20, -int(ROAD_LENGTH), -12):
+		_add_box(self, Vector3(0, 0.05, float(z)), Vector3(0.16, 0.025, 5.0), Color(0.92, 0.88, 0.72))
+
+
+func _create_roadside() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 78123
+	for i in range(72):
+		var z := -12.0 - float(i) * 12.0
+		for side in [-1.0, 1.0]:
+			var x := side * rng.randf_range(12.0, 29.0)
+			var trunk_height := rng.randf_range(2.0, 3.5)
+			_add_box(self, Vector3(x, trunk_height * 0.5, z), Vector3(0.35, trunk_height, 0.35), Color(0.30, 0.18, 0.09))
+			var crown := MeshInstance3D.new()
+			var crown_mesh := SphereMesh.new()
+			crown_mesh.radius = rng.randf_range(1.3, 2.1)
+			crown_mesh.height = crown_mesh.radius * 2.0
+			crown.mesh = crown_mesh
+			crown.position = Vector3(x, trunk_height + 1.2, z)
+			var crown_mat := StandardMaterial3D.new()
+			crown_mat.albedo_color = Color(0.12, rng.randf_range(0.28, 0.42), 0.13)
+			crown_mat.roughness = 1.0
+			crown.material_override = crown_mat
+			add_child(crown)
+
+
+func _create_bus() -> void:
+	bus = CharacterBody3D.new()
+	bus.name = "PlayerBus"
+	bus.position = Vector3(0, 0.9, -4)
+	add_child(bus)
+
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.45, 2.9, 7.2)
+	collision.shape = shape
+	collision.position.y = 1.35
+	bus.add_child(collision)
+
+	bus_visual = Node3D.new()
+	bus.add_child(bus_visual)
+	_add_box(bus_visual, Vector3(0, 1.35, 0), Vector3(2.35, 2.55, 7.0), Color(0.78, 0.12, 0.08))
+	_add_box(bus_visual, Vector3(0, 2.35, -0.45), Vector3(2.22, 1.05, 4.5), Color(0.12, 0.24, 0.31))
+	_add_box(bus_visual, Vector3(0, 0.48, -3.53), Vector3(2.3, 0.55, 0.12), Color(0.92, 0.84, 0.63))
+	_add_box(bus_visual, Vector3(0, 0.52, 3.53), Vector3(2.3, 0.5, 0.12), Color(0.15, 0.15, 0.16))
+	for side in [-1.0, 1.0]:
+		for z in [-2.35, 2.35]:
+			var wheel := MeshInstance3D.new()
+			var wheel_mesh := CylinderMesh.new()
+			wheel_mesh.top_radius = 0.55
+			wheel_mesh.bottom_radius = 0.55
+			wheel_mesh.height = 0.32
+			wheel.mesh = wheel_mesh
+			wheel.rotation.z = PI * 0.5
+			wheel.position = Vector3(side * 1.18, 0.58, z)
+			var wheel_mat := StandardMaterial3D.new()
+			wheel_mat.albedo_color = Color(0.045, 0.045, 0.05)
+			wheel_mat.roughness = 0.95
+			wheel.material_override = wheel_mat
+			bus_visual.add_child(wheel)
+
+
+func _create_camera() -> void:
+	camera = Camera3D.new()
+	camera.current = true
+	camera.fov = 72.0
+	add_child(camera)
+	camera.global_position = Vector3(0, 5.4, 8.5)
+	camera.look_at(bus.global_position + Vector3(0, 1.2, -3.0), Vector3.UP)
+
+
+func _update_camera(delta: float) -> void:
+	var target := bus.global_position + bus.global_transform.basis * Vector3(0, 4.5, 9.5)
+	camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-4.0 * delta))
+	camera.look_at(bus.global_position + Vector3(0, 1.5, -4.0), Vector3.UP)
+
+
+func _create_mobile_ui() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var panel := PanelContainer.new()
+	panel.anchor_left = 0.0
+	panel.anchor_top = 1.0
+	panel.anchor_right = 1.0
+	panel.anchor_bottom = 1.0
+	panel.offset_top = -118.0
+	panel.add_theme_stylebox_override("panel", _panel_style())
+	layer.add_child(panel)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	panel.add_child(row)
+
+	var left_button := _make_button("◀", 92, 76)
+	row.add_child(left_button)
+	left_button.button_down.connect(func(): left_pressed = true)
+	left_button.button_up.connect(func(): left_pressed = false)
+
+	var right_button := _make_button("▶", 92, 76)
+	row.add_child(right_button)
+	right_button.button_down.connect(func(): right_pressed = true)
+	right_button.button_up.connect(func(): right_pressed = false)
+
+	var spacer := Control.new()
+	spacer.custom_minimum_size.x = 90
+	row.add_child(spacer)
+
+	var brake_button := _make_button("BRAKE", 112, 76)
+	row.add_child(brake_button)
+	brake_button.button_down.connect(func(): brake_pressed = true)
+	brake_button.button_up.connect(func(): brake_pressed = false)
+
+	var accel_button := _make_button("ACCEL", 112, 76)
+	row.add_child(accel_button)
+	accel_button.button_down.connect(func(): accel_pressed = true)
+	accel_button.button_up.connect(func(): accel_pressed = false)
+
+	var hud := VBoxContainer.new()
+	hud.position = Vector2(22, 18)
+	layer.add_child(hud)
+	speed_label = Label.new()
+	speed_label.add_theme_font_size_override("font_size", 28)
+	speed_label.add_theme_color_override("font_color", Color.WHITE)
+	hud.add_child(speed_label)
+	distance_label = Label.new()
+	distance_label.add_theme_font_size_override("font_size", 18)
+	distance_label.add_theme_color_override("font_color", Color.WHITE)
+	hud.add_child(distance_label)
+	_update_hud()
+
+
+func _make_button(caption: String, width: float, height: float) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(width, height)
+	button.add_theme_font_size_override("font_size", 20)
+	button.add_theme_color_override("font_color", Color.WHITE)
+	button.add_theme_stylebox_override("normal", _button_style(Color(0.08, 0.12, 0.17, 0.88)))
+	button.add_theme_stylebox_override("pressed", _button_style(Color(0.18, 0.35, 0.48, 0.96)))
+	return button
+
+
+func _button_style(color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.corner_radius_top_left = 14
+	style.corner_radius_top_right = 14
+	style.corner_radius_bottom_left = 14
+	style.corner_radius_bottom_right = 14
+	style.border_width_left = 1
+	style.border_width_right = 1
+	style.border_width_top = 1
+	style.border_width_bottom = 1
+	style.border_color = Color(0.75, 0.82, 0.88, 0.5)
+	return style
+
+
+func _panel_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.025, 0.04, 0.06, 0.52)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 10
+	style.content_margin_bottom = 10
+	return style
+
+
+func _add_box(parent: Node, location: Vector3, dimensions: Vector3, color: Color) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
+	instance.mesh = mesh
+	instance.position = location
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.9
+	instance.material_override = material
+	parent.add_child(instance)
+	return instance
+
+
+func _update_hud() -> void:
+	if speed_label:
+		speed_label.text = "SPEED  %03d km/h" % int(round(speed * 3.6))
+	if distance_label:
+		distance_label.text = "DISTANCE  %.2f km" % (distance_travelled / 1000.0)
