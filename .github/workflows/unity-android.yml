@@ -1,0 +1,40 @@
+name: Unity Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "Assets/**"
+      - "Packages/**"
+      - "ProjectSettings/**"
+      - ".github/workflows/unity-android.yml"
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build with Unity
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: .
+          targetPlatform: Android
+          buildMethod: AndroidPrototypeBuild.Build
+          buildsPath: build
+          buildName: AndhraPradeshBusSimulator
+          versioning: Semantic
+          androidAppBundle: false
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Andhra-Pradesh-Bus-Simulator-APK
+          path: build/Android/AndhraPradeshBusSimulator.apk
+          if-no-files-found: error
