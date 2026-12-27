@@ -80,7 +80,7 @@ var day_cycle_time := 0.0
 var weather_mode := 0
 var weather_label: Label
 var rain_particles: GPUParticles3D
-var stop_names := ["VIJAYAWADA", "GUNTUR", "TENALI", "ONGOLE", "CHIRALA", "BAPATLA", "PONNUR", "MANGALAGIRI", "NUZVID"]
+var stop_names := ["VIJAYAWADA", "NUZVID", "GUNTUR", "TENALI", "ONGOLE", "CHIRALA", "BAPATLA", "PONNUR", "MANGALAGIRI"]
 
 
 func _ready() -> void:
@@ -458,7 +458,7 @@ func _is_at_fuel_station() -> bool:
 
 
 func _create_bus_stops() -> void:
-	var positions := [-130.0, -350.0, -570.0, -790.0, -1010.0, -1230.0, -1450.0, -1670.0, -1890.0]
+	var positions := [-130.0, -330.0, -530.0, -730.0, -930.0, -1130.0, -1330.0, -1530.0, -1730.0]
 	for i in range(positions.size()):
 		var stop := Area3D.new()
 		stop.name = "BusStop_%d" % i
@@ -480,7 +480,7 @@ func _create_bus_stops() -> void:
 		_add_box(self, Vector3(13.1, 1.6, positions[i]), Vector3(0.18, 3.2, 0.18), Color(0.18, 0.18, 0.16))
 		_add_box(self, Vector3(13.1, 3.25, positions[i]), Vector3(2.8, 0.8, 0.16), Color(0.78, 0.12, 0.08))
 		var stop_sign := Label3D.new()
-		stop_sign.text = stop_names[i] + " BUS STOP"
+		stop_sign.text = stop_names[i] + (" BUS STATION" if i == 1 else " BUS STOP")
 		stop_sign.font_size = 30
 		stop_sign.pixel_size = 0.012
 		stop_sign.position = Vector3(13.1, 3.3, positions[i] - 0.08)
