@@ -222,8 +222,7 @@ func _create_road() -> void:
 	# Collision rails keep the coach on the carriageway without obstructing the view.
 	_add_static_box(self, Vector3(-ROAD_WIDTH * 0.5 - 0.45, 0.55, -ROAD_LENGTH * 0.5), Vector3(0.35, 1.1, ROAD_LENGTH))
 	_add_box(self, Vector3(-ROAD_WIDTH * 0.5 - 0.45, 0.55, -ROAD_LENGTH * 0.5), Vector3(0.35, 1.1, ROAD_LENGTH), Color(0.48, 0.49, 0.48))
-	_add_static_box(self, Vector3(ROAD_WIDTH * 0.5 + 0.45, 0.55, -ROAD_LENGTH * 0.5), Vector3(0.35, 1.1, ROAD_LENGTH))
-	_add_box(self, Vector3(ROAD_WIDTH * 0.5 + 0.45, 0.55, -ROAD_LENGTH * 0.5), Vector3(0.35, 1.1, ROAD_LENGTH), Color(0.48, 0.49, 0.48))
+
 	# Dashed lane dividers for a two-lane Indian highway.
 	for z in range(-24, -int(ROAD_LENGTH), -18):
 		_add_box(self, Vector3(-ROAD_WIDTH * 0.25, 0.052, float(z)), Vector3(0.10, 0.025, 7.0), Color(0.88, 0.84, 0.68))
@@ -418,7 +417,7 @@ func _honk() -> void:
 func _create_fuel_stations() -> void:
 	for station_z in [-285.0, -665.0]:
 		var station := Node3D.new()
-		station.position = Vector3(0.0, 0.0, station_z)
+		station.position = Vector3(13.0, 0.0, station_z)
 		add_child(station)
 		_add_box(station, Vector3(0, 0.12, 0), Vector3(8.0, 0.24, 12.0), Color(0.28, 0.30, 0.29))
 		_add_box(station, Vector3(0, 3.1, -4.2), Vector3(7.0, 0.25, 2.0), Color(0.78, 0.10, 0.08))
