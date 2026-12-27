@@ -2,7 +2,7 @@ extends Node3D
 
 const ROAD_LENGTH := 900.0
 const ROAD_WIDTH := 14.0
-const MAX_SPEED := 29.0
+const MAX_SPEED := 22.2 # 80 km/h service-bus speed limit
 const ACCELERATION := 8.0
 const BRAKE_POWER := 18.0
 const STEERING_RATE := 0.78
@@ -42,6 +42,9 @@ var headlight_right: SpotLight3D
 var brake_lamps: Array[MeshInstance3D] = []
 var indicator_lamps: Array[MeshInstance3D] = []
 var steering_wheel_visual: MeshInstance3D
+var passenger_door: Node3D
+var door_open := false
+var door_button: Button
 var stop_passenger_groups: Array = []
 var world_environment: Environment
 var sun_light: DirectionalLight3D
@@ -111,7 +114,7 @@ func _physics_process(delta: float) -> void:
 	_update_engine(delta, throttle)
 	_update_day_night(delta)
 	_update_indicators()
-	if stop_zone and not stop_served and speed < 0.8:
+	if stop_zone and not stop_served and speed < 0.8 and door_open:
 		_board_passengers()
 	_update_traffic(delta)
 	_update_camera(delta)
@@ -399,6 +402,13 @@ func _create_bus() -> void:
 	for side: float in [-1.0, 1.0]:
 		_add_box(bus_visual, Vector3(side * 1.205, 1.65, 0.0), Vector3(0.045, 0.045, 6.6), Color(0.94, 0.88, 0.72))
 	_add_box(bus_visual, Vector3(0, 2.76, 0), Vector3(0.72, 0.08, 1.1), Color(0.72, 0.12, 0.08))
+	# Passenger entrance on the left side of this Indian right-hand-drive coach.
+	passenger_door = Node3D.new()
+	passenger_door.position = Vector3(-1.19, 0.92, -2.45)
+	bus_visual.add_child(passenger_door)
+	_add_box(passenger_door, Vector3(0, 0.78, 0.48), Vector3(0.07, 1.55, 0.92), Color(0.68, 0.10, 0.07))
+	_add_box(passenger_door, Vector3(-0.045, 0.78, 0.48), Vector3(0.025, 0.72, 0.72), Color(0.07, 0.18, 0.23))
+	_add_box(passenger_door, Vector3(-0.06, 0.12, 0.48), Vector3(0.035, 0.12, 0.88), Color(0.92, 0.72, 0.08))
 	for side in [-1.0, 1.0]:
 		for z in [-2.35, 2.35]:
 			var wheel := MeshInstance3D.new()
@@ -551,6 +561,9 @@ func _create_mobile_ui() -> void:
 	var light_button := _make_button("LIGHTS", 82, 42)
 	extra_row.add_child(light_button)
 	light_button.pressed.connect(_toggle_headlights)
+	door_button = _make_button("DOOR", 82, 42)
+	extra_row.add_child(door_button)
+	door_button.pressed.connect(_toggle_passenger_door)
 
 	var hud := VBoxContainer.new()
 	hud.position = Vector2(22, 18)
@@ -607,6 +620,16 @@ func _make_box_control_visual(radius: float, color: Color) -> ColorRect:
 	visual.color = color
 	visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return visual
+
+
+func _toggle_passenger_door() -> void:
+	if absf(speed) > 0.8:
+		return
+	door_open = not door_open
+	if passenger_door:
+		passenger_door.rotation.y = deg_to_rad(-78.0) if door_open else 0.0
+	if door_button:
+		door_button.text = "CLOSE" if door_open else "DOOR"
 
 
 func _cycle_camera() -> void:
