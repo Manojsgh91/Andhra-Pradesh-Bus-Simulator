@@ -1,0 +1,23 @@
+name: Godot Android Prototype
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "Godot/**"
+      - ".github/workflows/godot-android.yml"
+
+jobs:
+  validate:
+    name: Validate Godot project
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Godot 4.4 headless editor
+        run: |
+          wget -q https://github.com/godotengine/godot/releases/download/4.4-stable/Godot_v4.4-stable_linux.x86_64.zip -O godot.zip
+          unzip -q godot.zip -d godot-bin
+          chmod +x godot-bin/Godot_v4.4-stable_linux.x86_64
+      - name: Import and validate project
+        run: |
+          godot-bin/Godot_v4.4-stable_linux.x86_64 --headless --editor --path Godot --quit
