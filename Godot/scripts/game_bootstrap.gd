@@ -1360,10 +1360,6 @@ func _toggle_passenger_door() -> void:
 		door_button.text = "CLOSE" if door_open else "DOOR"
 
 
-func _cycle_camera() -> void:
-	camera_mode = (camera_mode + 1) % 4
-
-
 func _make_button(caption: String, width: float, height: float) -> Button:
 	var button := Button.new()
 	button.text = caption
