@@ -1347,7 +1347,7 @@ func _update_wipers(delta: float) -> void:
 	for i in range(wiper_nodes.size()):
 		var pivot := wiper_nodes[i]
 		if is_instance_valid(pivot):
-			pivot.rotation.y = sweep if wipers_on else lerpf(pivot.rotation.y, 0.0, 1.0 - exp(-8.0 * delta))
+			pivot.rotation.z = sweep if wipers_on else lerpf(pivot.rotation.z, 0.0, 1.0 - exp(-8.0 * delta))
 
 
 func _toggle_passenger_door() -> void:
