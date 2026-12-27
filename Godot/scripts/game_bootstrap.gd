@@ -184,7 +184,7 @@ func _create_roadside() -> void:
 	for i in range(72):
 		var z := -12.0 - float(i) * 12.0
 		for side in [-1.0, 1.0]:
-			var x := side * rng.randf_range(12.0, 29.0)
+			var x: float = side * rng.randf_range(12.0, 29.0)
 			var trunk_height := rng.randf_range(2.0, 3.5)
 			_add_box(self, Vector3(x, trunk_height * 0.5, z), Vector3(0.35, trunk_height, 0.35), Color(0.30, 0.18, 0.09))
 			var crown := MeshInstance3D.new()
@@ -283,7 +283,7 @@ func _create_bus() -> void:
 
 	headlight_left = _make_headlight(Vector3(-0.72, 1.65, -3.4))
 	headlight_right = _make_headlight(Vector3(0.72, 1.65, -3.4))
-	for x in [-0.82, 0.82]:
+	for x: float in [-0.82, 0.82]:
 		var brake_lamp := _add_box(bus_visual, Vector3(x, 1.12, 3.57), Vector3(0.28, 0.22, 0.06), Color(0.95, 0.02, 0.01))
 		brake_lamp.visible = false
 		brake_lamps.append(brake_lamp)
