@@ -111,6 +111,9 @@ func _ready() -> void:
 	_create_highway_landmarks()
 	_create_fuel_stations()
 	_create_bus()
+	# Restore visible passenger models from the saved on-board count (coach capacity: 10).
+	_spawn_onboard_passengers(mini(passenger_count, 10))
+	passenger_count = mini(passenger_count, 10)
 	_setup_audio()
 	_create_bus_stops()
 	_create_nuzvid_bus_terminal()
@@ -870,12 +873,21 @@ func _board_passengers() -> void:
 	if current_stop_index < stop_passenger_groups.size():
 		for passenger in stop_passenger_groups[current_stop_index]:
 			passenger.visible = false
-	var boarded := randi_range(3, 12)
-	passenger_count += boarded
-	_show_boarding_conversation(boarded)
-	_spawn_onboard_passengers(boarded)
-	fare_earned += boarded * 25
-	wallet_balance += boarded * 25
+
+	# Passengers alight first; new boarding is limited by the coach's ten-seat capacity.
+	var alighted := _alight_passengers()
+	var free_seats := maxi(0, 10 - onboard_passenger_nodes.size())
+	var boarded := randi_range(0, mini(8, free_seats)) if free_seats > 0 else 0
+	passenger_count = onboard_passenger_nodes.size()
+	if boarded > 0:
+		_spawn_onboard_passengers(boarded)
+		fare_earned += boarded * 25
+		wallet_balance += boarded * 25
+	passenger_count = onboard_passenger_nodes.size()
+	_show_passenger_dialogue("STOP SERVICE  |  %d ALIGHTED  |  %d BOARDED" % [alighted, boarded])
+	if horn_label:
+		horn_label.text = "PASSENGER EXCHANGE COMPLETE"
+		horn_time = 2.0
 	completed_stops += 1
 	if completed_stops % mission_target_stops == 0:
 		var bonus := 1000
@@ -889,6 +901,17 @@ func _board_passengers() -> void:
 		bus_destination_display.text = "APSRTC  |  " + stop_names[current_stop_index]
 	_update_hud()
 	_save_progress()
+
+
+func _alight_passengers() -> int:
+	if onboard_passenger_nodes.is_empty():
+		return 0
+	var alighted := randi_range(1, mini(4, onboard_passenger_nodes.size()))
+	for i in range(alighted):
+		var passenger: Node3D = onboard_passenger_nodes.pop_back()
+		if is_instance_valid(passenger):
+			passenger.queue_free()
+	return alighted
 
 
 
