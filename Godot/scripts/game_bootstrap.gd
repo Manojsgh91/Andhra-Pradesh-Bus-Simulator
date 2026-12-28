@@ -897,6 +897,11 @@ func _board_passengers() -> void:
 	current_stop_index += 1
 	if current_stop_index >= stop_names.size():
 		current_stop_index = 0
+		# Replenish the route's waiting crowds when the coach starts a new circuit.
+		for group in stop_passenger_groups:
+			for waiting_passenger in group:
+				if is_instance_valid(waiting_passenger):
+					waiting_passenger.visible = true
 	if bus_destination_display:
 		bus_destination_display.text = "APSRTC  |  " + stop_names[current_stop_index]
 	_update_hud()
@@ -923,6 +928,15 @@ func _update_passenger_animations(delta: float) -> void:
 			var phase := passenger_animation_time * 1.7 + float(i) * 0.83
 			passenger.position.y = sin(phase) * 0.018
 			passenger.rotation.y = sin(phase * 0.45) * 0.035
+
+	# Subtle idle movement keeps visible bus-stop crowds from looking frozen.
+	for group_index in range(stop_passenger_groups.size()):
+		for person_index in range(stop_passenger_groups[group_index].size()):
+			var waiting_person := stop_passenger_groups[group_index][person_index]
+			if is_instance_valid(waiting_person) and waiting_person.visible:
+				var idle_phase := passenger_animation_time * 1.25 + float(group_index * 4 + person_index)
+				waiting_person.position.y = sin(idle_phase) * 0.022
+				waiting_person.rotation.y = sin(idle_phase * 0.4) * 0.045
 
 
 func _show_boarding_conversation(boarded: int) -> void:
