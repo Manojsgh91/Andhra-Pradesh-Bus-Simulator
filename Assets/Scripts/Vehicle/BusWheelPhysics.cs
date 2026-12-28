@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody))]
@@ -183,8 +182,23 @@ public class BusWheelPhysics : MonoBehaviour
     {
         handbrake = Mathf.Clamp01(value);
 
-        if (useAirBrakeSystem && airBrakeSystem != null && handbrake > 0.5f)
+        if (!useAirBrakeSystem || airBrakeSystem == null)
+            return;
+
+        if (handbrake > 0.5f)
+        {
             airBrakeSystem.ApplyParkingBrake();
+            return;
+        }
+
+        // Releasing the handbrake control must also release the pneumatic
+        // parking brake, but only when both reservoirs have safe pressure.
+        // If pressure is low, the spring brake remains applied automatically.
+        if (airBrakeSystem.parkingBrakeApplied &&
+            airBrakeSystem.canReleaseParkingBrake)
+        {
+            airBrakeSystem.ReleaseParkingBrake();
+        }
     }
 
     public bool ReleaseParkingBrake()
