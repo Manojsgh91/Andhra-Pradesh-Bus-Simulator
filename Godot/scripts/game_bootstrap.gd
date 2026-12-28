@@ -83,6 +83,7 @@ var steering_wheel_visual: MeshInstance3D
 var passenger_door: Node3D
 var door_open := false
 var door_button: Button
+var door_tween: Tween
 var stop_passenger_groups: Array = []
 var onboard_passenger_nodes: Array[Node3D] = []
 var bus_wheels: Array[MeshInstance3D] = []
@@ -1642,10 +1643,18 @@ func _update_wipers(delta: float) -> void:
 
 func _toggle_passenger_door() -> void:
 	if absf(speed) > 0.8:
+		if door_button:
+			door_button.text = "STOP FIRST"
 		return
 	door_open = not door_open
 	if passenger_door:
-		passenger_door.rotation.y = deg_to_rad(-78.0) if door_open else 0.0
+		if door_tween and door_tween.is_running():
+			door_tween.kill()
+		door_tween = create_tween()
+		door_tween.set_trans(Tween.TRANS_CUBIC)
+		door_tween.set_ease(Tween.EASE_OUT)
+		var target_angle := deg_to_rad(-78.0) if door_open else 0.0
+		door_tween.tween_property(passenger_door, "rotation:y", target_angle, 0.48)
 	if door_button:
 		door_button.text = "CLOSE" if door_open else "DOOR"
 
