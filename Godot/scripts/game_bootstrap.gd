@@ -1503,8 +1503,9 @@ func _create_mobile_ui() -> void:
 	hud.add_child(engine_label)
 	_create_menu_overlay(layer, screen)
 	passenger_dialogue_label = Label.new()
-	passenger_dialogue_label.position = Vector2(maxf(370.0, screen.x * 0.5 - 250.0), 92.0)
-	passenger_dialogue_label.size = Vector2(minf(500.0, screen.x - 390.0), 66.0)
+	var dialogue_width := maxf(180.0, minf(500.0, screen.x - 32.0))
+	passenger_dialogue_label.position = Vector2((screen.x - dialogue_width) * 0.5, 92.0)
+	passenger_dialogue_label.size = Vector2(dialogue_width, 72.0)
 	passenger_dialogue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	passenger_dialogue_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	passenger_dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
