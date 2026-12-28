@@ -1362,14 +1362,14 @@ func _create_mobile_ui() -> void:
 	add_child(layer)
 	var screen := get_viewport().get_visible_rect().size
 
-	# LEFT SIDE: proportional placement keeps every driving control on-screen on narrow phones.
-	# TouchScreenButton inputs remain independent, so steering and throttle can be held together.
-	var drive_radius := clampf(screen.x * 0.075, 29.0, 42.0)
-	var drive_y := screen.y - drive_radius - 28.0
-	_make_touch_control(layer, "◀", "steer_left", Vector2(screen.x * 0.09, drive_y), drive_radius)
-	_make_touch_control(layer, "▶", "steer_right", Vector2(screen.x * 0.21, drive_y), drive_radius)
-	_make_touch_control(layer, "BRAKE", "brake", Vector2(screen.x * 0.33, drive_y), drive_radius)
-	_make_touch_control(layer, "ACCEL", "accelerate", Vector2(screen.x * 0.45, drive_y), drive_radius)
+	# Driving controls use four distinct touch zones across the lower screen.
+	# The spacing is based on the smaller phone width so circles do not overlap on portrait/narrow displays.
+	var drive_radius := clampf(screen.x * 0.065, 24.0, 34.0)
+	var drive_y := screen.y - drive_radius - 30.0
+	_make_touch_control(layer, "◀", "steer_left", Vector2(screen.x * 0.12, drive_y), drive_radius)
+	_make_touch_control(layer, "▶", "steer_right", Vector2(screen.x * 0.29, drive_y), drive_radius)
+	_make_touch_control(layer, "BRAKE", "brake", Vector2(screen.x * 0.53, drive_y), drive_radius)
+	_make_touch_control(layer, "ACCEL", "accelerate", Vector2(screen.x * 0.73, drive_y), drive_radius)
 
 	# RIGHT SIDE: vehicle functions grouped vertically, away from the road centre.
 	var control_x := screen.x - 104.0
