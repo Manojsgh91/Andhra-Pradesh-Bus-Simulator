@@ -932,7 +932,7 @@ func _update_passenger_animations(delta: float) -> void:
 	# Subtle idle movement keeps visible bus-stop crowds from looking frozen.
 	for group_index in range(stop_passenger_groups.size()):
 		for person_index in range(stop_passenger_groups[group_index].size()):
-			var waiting_person := stop_passenger_groups[group_index][person_index]
+			var waiting_person: Node3D = stop_passenger_groups[group_index][person_index]
 			if is_instance_valid(waiting_person) and waiting_person.visible:
 				var idle_phase := passenger_animation_time * 1.25 + float(group_index * 4 + person_index)
 				waiting_person.position.y = sin(idle_phase) * 0.022
