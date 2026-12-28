@@ -1132,6 +1132,43 @@ func _create_bus() -> void:
 	# Front instrument cluster and steering column details.
 	_add_box(bus_visual, Vector3(0.58, 1.82, -2.55), Vector3(0.66, 0.16, 0.32), Color(0.035, 0.045, 0.055))
 	_add_box(bus_visual, Vector3(0.58, 1.91, -2.55), Vector3(0.36, 0.035, 0.08), Color(0.18, 0.72, 0.48))
+	# Extra cockpit instruments: three readable analogue-style dials and a centre console.
+	for gauge_index in range(3):
+		var gauge_x := 0.25 + float(gauge_index) * 0.33
+		var gauge := MeshInstance3D.new()
+		var gauge_mesh := CylinderMesh.new()
+		gauge_mesh.top_radius = 0.105
+		gauge_mesh.bottom_radius = 0.105
+		gauge_mesh.height = 0.035
+		gauge.mesh = gauge_mesh
+		gauge.rotation.x = PI * 0.5
+		gauge.position = Vector3(gauge_x, 1.99, -2.625)
+		var gauge_material := StandardMaterial3D.new()
+		gauge_material.albedo_color = Color(0.025, 0.035, 0.045)
+		gauge_material.metallic = 0.25
+		gauge.material_override = gauge_material
+		bus_visual.add_child(gauge)
+		_add_box(bus_visual, Vector3(gauge_x, 2.02, -2.65), Vector3(0.018, 0.075, 0.018), Color(0.95, 0.78, 0.32))
+	_add_box(bus_visual, Vector3(-0.05, 1.82, -2.50), Vector3(0.42, 0.20, 0.30), Color(0.075, 0.09, 0.105))
+	_add_box(bus_visual, Vector3(-0.05, 1.94, -2.51), Vector3(0.28, 0.025, 0.12), Color(0.16, 0.48, 0.58))
+	var gear_lever := MeshInstance3D.new()
+	var gear_mesh := CylinderMesh.new()
+	gear_mesh.top_radius = 0.035
+	gear_mesh.bottom_radius = 0.055
+	gear_mesh.height = 0.34
+	gear_lever.mesh = gear_mesh
+	gear_lever.position = Vector3(0.95, 1.76, -1.82)
+	gear_lever.rotation.z = deg_to_rad(-12.0)
+	gear_lever.material_override = steering_material
+	bus_visual.add_child(gear_lever)
+	var gear_knob := MeshInstance3D.new()
+	var knob_mesh := SphereMesh.new()
+	knob_mesh.radius = 0.085
+	knob_mesh.height = 0.13
+	gear_knob.mesh = knob_mesh
+	gear_knob.position = Vector3(0.91, 1.94, -1.82)
+	gear_knob.material_override = steering_material
+	bus_visual.add_child(gear_knob)
 	_add_box(bus_visual, Vector3(0, 0.48, -3.53), Vector3(2.3, 0.55, 0.12), Color(0.92, 0.84, 0.63))
 	_add_box(bus_visual, Vector3(0, 0.52, 3.53), Vector3(2.3, 0.5, 0.12), Color(0.15, 0.15, 0.16))
 	# Exterior details to make the placeholder coach read more clearly as an Indian bus.
