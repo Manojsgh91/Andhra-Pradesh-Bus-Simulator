@@ -870,14 +870,24 @@ func _on_stop_body_exited(body: Node3D) -> void:
 
 func _board_passengers() -> void:
 	stop_served = true
-	if current_stop_index < stop_passenger_groups.size():
-		for passenger in stop_passenger_groups[current_stop_index]:
-			passenger.visible = false
-
-	# Passengers alight first; new boarding is limited by the coach's ten-seat capacity.
+	# Passengers alight first; only the waiting people who actually board leave the stop.
 	var alighted := _alight_passengers()
 	var free_seats := maxi(0, 10 - onboard_passenger_nodes.size())
-	var boarded := randi_range(0, mini(8, free_seats)) if free_seats > 0 else 0
+	var available_waiting := 0
+	if current_stop_index < stop_passenger_groups.size():
+		for waiting_passenger in stop_passenger_groups[current_stop_index]:
+			if is_instance_valid(waiting_passenger) and waiting_passenger.visible:
+				available_waiting += 1
+	var boarding_limit := mini(available_waiting, mini(4, free_seats))
+	var boarded := randi_range(0, boarding_limit) if boarding_limit > 0 else 0
+	if current_stop_index < stop_passenger_groups.size():
+		var remaining_to_board := boarded
+		for waiting_passenger in stop_passenger_groups[current_stop_index]:
+			if remaining_to_board <= 0:
+				break
+			if is_instance_valid(waiting_passenger) and waiting_passenger.visible:
+				waiting_passenger.visible = false
+				remaining_to_board -= 1
 	passenger_count = onboard_passenger_nodes.size()
 	if boarded > 0:
 		_spawn_onboard_passengers(boarded)
