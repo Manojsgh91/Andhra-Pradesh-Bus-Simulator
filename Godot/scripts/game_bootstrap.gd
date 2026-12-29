@@ -1998,8 +1998,27 @@ func _toggle_pause() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_save_progress()
+	elif what == NOTIFICATION_APPLICATION_PAUSED:
+		# Android may suspend the process while the player switches apps or locks the phone.
+		# Save immediately and freeze the simulation so the bus cannot keep moving in the background.
+		_save_progress()
+		if game_started and not game_paused:
+			game_paused = true
+			get_tree().paused = true
+			if menu_overlay:
+				menu_overlay.visible = true
+			if menu_title:
+				menu_title.text = "PAUSED"
+			if menu_message:
+				menu_message.text = "GAME PAUSED  |  PROGRESS SAVED"
+			if start_button:
+				start_button.text = "RESUME DRIVING"
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		# Keep the game paused until the player explicitly taps Resume.
+		if game_started and game_paused and menu_overlay:
+			menu_overlay.visible = true
 
 
 func _update_day_night(delta: float) -> void:
