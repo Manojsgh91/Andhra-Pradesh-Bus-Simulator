@@ -63,6 +63,7 @@ var passenger_dialogue_timer := 0.0
 var ambient_dialogue_timer := 18.0
 var dialogue_index := 0
 var passenger_animation_time := 0.0
+var autosave_timer := 45.0
 var road_signs: Array[Node3D] = []
 var fuel_station_zones: Array[Vector3] = []
 var refuel_status_label: Label
@@ -135,6 +136,12 @@ func _process(delta: float) -> void:
 		if ambient_dialogue_timer <= 0.0:
 			ambient_dialogue_timer = randf_range(24.0, 42.0)
 			_show_ambient_passenger_conversation()
+	# Periodic career autosave protects progress if Android closes the app unexpectedly.
+	if game_started and not game_paused:
+		autosave_timer -= delta
+		if autosave_timer <= 0.0:
+			autosave_timer = 45.0
+			_save_progress()
 
 
 func _input(event: InputEvent) -> void:
