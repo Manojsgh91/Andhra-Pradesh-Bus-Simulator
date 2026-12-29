@@ -162,6 +162,12 @@ func _physics_process(delta: float) -> void:
 
 	if fuel_percent <= 0.0:
 		throttle = false
+	# Passenger-door interlock: the coach must remain stationary while the door is open.
+	# This prevents driving away with passengers exposed at a stop.
+	if door_open:
+		throttle = false
+		reversing = false
+		handbraking = true
 	if handbraking:
 		speed = move_toward(speed, 0.0, BRAKE_POWER * 1.8 * delta)
 	elif reversing:
