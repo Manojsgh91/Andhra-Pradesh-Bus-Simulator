@@ -1817,20 +1817,23 @@ func _save_progress() -> void:
 	data.set_value("career", "weather", weather_mode)
 	data.set_value("career", "collisions", collision_count)
 	data.set_value("career", "bus_livery", bus_livery_index)
-	data.save("user://career_save.cfg")
+	var save_error := data.save("user://career_save.cfg")
 	if save_label:
-		save_label.text = "CAREER SAVED  |  STOPS: %d  |  BONUS: ₹%d" % [completed_stops, route_bonus]
+		if save_error == OK:
+			save_label.text = "CAREER SAVED  |  STOPS: %d  |  BONUS: ₹%d" % [completed_stops, route_bonus]
+		else:
+			save_label.text = "SAVE FAILED  |  CHECK DEVICE STORAGE"
 
 
 func _load_progress() -> void:
 	var data := ConfigFile.new()
 	if data.load("user://career_save.cfg") != OK:
 		return
-	wallet_balance = int(data.get_value("career", "wallet", 0))
-	fare_earned = int(data.get_value("career", "fares", 0))
+	wallet_balance = clampi(int(data.get_value("career", "wallet", 0)), 0, 2000000000)
+	fare_earned = clampi(int(data.get_value("career", "fares", 0)), 0, 2000000000)
 	passenger_count = int(data.get_value("career", "passengers", 0))
-	completed_stops = int(data.get_value("career", "stops", 0))
-	route_bonus = int(data.get_value("career", "route_bonus", 0))
+	completed_stops = clampi(int(data.get_value("career", "stops", 0)), 0, 2000000000)
+	route_bonus = clampi(int(data.get_value("career", "route_bonus", 0)), 0, 2000000000)
 	distance_travelled = float(data.get_value("career", "distance", 0.0))
 	service_route_distance = float(data.get_value("career", "route_distance", 0.0))
 	fuel_percent = float(data.get_value("career", "fuel", 100.0))
