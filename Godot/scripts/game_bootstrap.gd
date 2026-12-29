@@ -98,6 +98,9 @@ var day_cycle_time := 0.0
 var weather_mode := 0
 var weather_label: Label
 var rain_particles: GPUParticles3D
+var road_surface: MeshInstance3D
+var wet_road_material: ShaderMaterial
+var reflection_probe: ReflectionProbe
 var stop_names := ["VIJAYAWADA", "NUZVID", "GUNTUR", "TENALI", "ONGOLE", "CHIRALA", "BAPATLA", "PONNUR", "MANGALAGIRI"]
 
 
@@ -276,17 +279,20 @@ func _create_environment() -> void:
 	sky_material.ground_bottom_color = Color(0.19, 0.22, 0.15)
 	sky_material.ground_horizon_color = Color(0.55, 0.61, 0.47)
 	environment.sky.sky_material = sky_material
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	environment.ambient_light_color = Color(0.72, 0.78, 0.86)
-	environment.ambient_light_energy = 0.65
+	environment.ambient_light_energy = 0.72
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	# Restrained HDR bloom keeps lamps and sun highlights visible without washing out the road.
 	environment.glow_enabled = true
-	environment.glow_intensity = 0.32
-	environment.glow_bloom = 0.08
+	environment.glow_intensity = 0.38
+	environment.glow_bloom = 0.10
+	environment.glow_hdr_threshold = 1.15
 	environment.adjustment_enabled = true
-	environment.adjustment_brightness = 1.03
-	environment.adjustment_contrast = 1.08
-	environment.adjustment_saturation = 1.12
+	environment.adjustment_brightness = 1.02
+	environment.adjustment_contrast = 1.10
+	environment.adjustment_saturation = 1.08
 	world.environment = environment
 	add_child(world)
 
@@ -294,13 +300,27 @@ func _create_environment() -> void:
 	sun_light.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
 	sun_light.light_energy = 1.15
 	sun_light.shadow_enabled = true
+	sun_light.directional_shadow_max_distance = 85.0
+	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(sun_light)
+
+	# A local probe supplies image-based reflections on the coach and nearby wet surfaces.
+	# UPDATE_ONCE avoids the cost of continuously refreshing the cubemap on mobile.
+	reflection_probe = ReflectionProbe.new()
+	reflection_probe.name = "MobileEnvironmentReflectionProbe"
+	reflection_probe.position = Vector3(0, 2.2, -12)
+	reflection_probe.size = Vector3(34, 12, 46)
+	reflection_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	reflection_probe.origin_offset = Vector3(0, 1.5, 0)
+	add_child(reflection_probe)
 
 
 func _create_road() -> void:
 	_add_box(self, Vector3(0, -0.55, -ROAD_LENGTH * 0.5), Vector3(100, 1, ROAD_LENGTH), Color(0.28, 0.43, 0.22))
 	_add_static_box(self, Vector3(0, -0.55, -ROAD_LENGTH * 0.5), Vector3(100, 1, ROAD_LENGTH))
-	_add_box(self, Vector3(0, -0.03, -ROAD_LENGTH * 0.5), Vector3(ROAD_WIDTH, 0.12, ROAD_LENGTH), Color(0.12, 0.13, 0.14))
+	road_surface = _add_box(self, Vector3(0, -0.03, -ROAD_LENGTH * 0.5), Vector3(ROAD_WIDTH, 0.12, ROAD_LENGTH), Color(0.12, 0.13, 0.14))
+	wet_road_material = _make_wet_road_material()
+	road_surface.material_override = wet_road_material
 	_add_box(self, Vector3(-ROAD_WIDTH * 0.5 + 0.18, 0.045, -ROAD_LENGTH * 0.5), Vector3(0.12, 0.025, ROAD_LENGTH), Color(0.92, 0.88, 0.72))
 	_add_box(self, Vector3(ROAD_WIDTH * 0.5 - 0.18, 0.045, -ROAD_LENGTH * 0.5), Vector3(0.12, 0.025, ROAD_LENGTH), Color(0.92, 0.88, 0.72))
 	for z in range(-20, -int(ROAD_LENGTH), -12):
@@ -448,6 +468,11 @@ func _create_visual_polish() -> void:
 	reflector_mesh.size = Vector3(0.12, 0.28, 0.32)
 	var reflector_material := StandardMaterial3D.new()
 	reflector_material.albedo_color = Color(0.92, 0.82, 0.48)
+	reflector_material.roughness = 0.32
+	reflector_material.metallic = 0.18
+	reflector_material.emission_enabled = true
+	reflector_material.emission = Color(0.28, 0.20, 0.06)
+	reflector_material.emission_energy_multiplier = 0.35
 	var post_mesh := BoxMesh.new()
 	post_mesh.size = Vector3(0.16, 0.84, 0.16)
 	var post_material := StandardMaterial3D.new()
@@ -592,6 +617,30 @@ func _create_weather() -> void:
 	add_child(rain_particles)
 
 
+func _make_wet_road_material() -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_back;
+uniform float wetness : hint_range(0.0, 1.0) = 0.0;
+uniform float rain_time = 0.0;
+void fragment() {
+	vec2 uv = UV * vec2(3.0, 180.0);
+	float streak = sin(uv.y * 0.72 + rain_time * 1.8 + sin(uv.x * 2.0) * 1.4);
+	float ripple = smoothstep(0.72, 0.98, streak) * wetness;
+	vec3 dry_color = vec3(0.105, 0.112, 0.12);
+	vec3 wet_color = vec3(0.055, 0.075, 0.09);
+	ALBEDO = mix(dry_color, wet_color, wetness) + vec3(0.035, 0.045, 0.055) * ripple;
+	ROUGHNESS = mix(0.94, 0.24, wetness);
+	METALLIC = 0.08 * wetness;
+}
+"""
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("wetness", 0.0)
+	return material
+
+
 func _cycle_weather() -> void:
 	weather_mode = (weather_mode + 1) % 3
 	if weather_label:
@@ -610,6 +659,10 @@ func _update_weather() -> void:
 		world_environment.fog_density = 0.012
 	if rain_particles:
 		rain_particles.emitting = weather_mode == 1
+	if wet_road_material:
+		var wetness := 0.88 if weather_mode == 1 else (0.30 if weather_mode == 2 else 0.0)
+		wet_road_material.set_shader_parameter("wetness", wetness)
+		wet_road_material.set_shader_parameter("rain_time", float(Time.get_ticks_msec()) * 0.001)
 	if weather_mode == 1:
 		world_environment.ambient_light_energy = minf(world_environment.ambient_light_energy, 0.42)
 
