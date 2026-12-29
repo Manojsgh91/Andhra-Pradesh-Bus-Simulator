@@ -113,6 +113,7 @@ func _ready() -> void:
 	_create_highway_landmarks()
 	_create_fuel_stations()
 	_create_bus()
+	_apply_bus_livery()
 	# Restore visible passenger models from the saved on-board count (coach capacity: 10).
 	_spawn_onboard_passengers(mini(passenger_count, 10))
 	passenger_count = mini(passenger_count, 10)
@@ -1715,6 +1716,7 @@ func _panel_style() -> StyleBoxFlat:
 func _cycle_bus_livery() -> void:
 	bus_livery_index = (bus_livery_index + 1) % bus_livery_colors.size()
 	_apply_bus_livery()
+	_save_progress()
 	if save_label:
 		save_label.text = "BUS SKIN: " + bus_livery_names[bus_livery_index]
 
@@ -1814,6 +1816,7 @@ func _save_progress() -> void:
 	data.set_value("career", "fuel", fuel_percent)
 	data.set_value("career", "weather", weather_mode)
 	data.set_value("career", "collisions", collision_count)
+	data.set_value("career", "bus_livery", bus_livery_index)
 	data.save("user://career_save.cfg")
 	if save_label:
 		save_label.text = "CAREER SAVED  |  STOPS: %d  |  BONUS: ₹%d" % [completed_stops, route_bonus]
@@ -1832,7 +1835,11 @@ func _load_progress() -> void:
 	service_route_distance = float(data.get_value("career", "route_distance", 0.0))
 	fuel_percent = float(data.get_value("career", "fuel", 100.0))
 	weather_mode = int(data.get_value("career", "weather", 0))
-	collision_count = int(data.get_value("career", "collisions", 0))
+	collision_count = maxi(0, int(data.get_value("career", "collisions", 0)))
+	bus_livery_index = clampi(int(data.get_value("career", "bus_livery", 0)), 0, bus_livery_colors.size() - 1)
+	fuel_percent = clampf(fuel_percent, 0.0, 100.0)
+	passenger_count = clampi(passenger_count, 0, 10)
+	weather_mode = clampi(weather_mode, 0, 2)
 	current_stop_index = completed_stops % stop_names.size()
 
 
