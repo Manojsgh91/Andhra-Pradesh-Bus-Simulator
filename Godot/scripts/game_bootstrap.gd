@@ -998,7 +998,8 @@ func _board_passengers() -> void:
 			if is_instance_valid(waiting_passenger) and waiting_passenger.visible:
 				available_waiting += 1
 	var boarding_limit := mini(available_waiting, mini(4, free_seats))
-	var boarded := randi_range(0, boarding_limit) if boarding_limit > 0 else 0
+	# If passengers are waiting and seats are free, board at least one rather than randomly producing an empty exchange.
+	var boarded := randi_range(1, boarding_limit) if boarding_limit > 0 else 0
 	if current_stop_index < stop_passenger_groups.size():
 		var remaining_to_board := boarded
 		for waiting_passenger in stop_passenger_groups[current_stop_index]:
@@ -1988,11 +1989,13 @@ func _toggle_pause() -> void:
 	if menu_overlay:
 		menu_overlay.visible = game_paused
 	if menu_title:
-		menu_title.text = "PAUSED"
+		menu_title.text = "PAUSED" if game_paused else "ANDHRA PRADESH\nBUS SIMULATOR"
 	if menu_message:
-		menu_message.text = "YOUR SERVICE IS PAUSED"
+		menu_message.text = "YOUR SERVICE IS PAUSED" if game_paused else "INTERCITY SERVICE  •  ANDHRA ROUTE"
 	if start_button:
-		start_button.text = "RESUME DRIVING"
+		start_button.text = "RESUME DRIVING" if game_paused else "START DRIVING"
+	if game_paused:
+		_save_progress()
 	if save_label:
 		save_label.text = "GAME PAUSED" if game_paused else "CAREER  |  STOPS: %d" % completed_stops
 
