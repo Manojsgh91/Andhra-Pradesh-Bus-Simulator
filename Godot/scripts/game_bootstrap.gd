@@ -895,7 +895,10 @@ func _board_passengers() -> void:
 		fare_earned += boarded * 25
 		wallet_balance += boarded * 25
 	passenger_count = onboard_passenger_nodes.size()
-	_show_passenger_dialogue("STOP SERVICE  |  %d ALIGHTED  |  %d BOARDED" % [alighted, boarded])
+	if boarded > 0:
+		_show_boarding_conversation(boarded)
+	else:
+		_show_passenger_dialogue("STOP SERVICE  |  %d ALIGHTED  |  NO NEW PASSENGERS" % alighted)
 	if horn_label:
 		horn_label.text = "PASSENGER EXCHANGE COMPLETE"
 		horn_time = 2.0
@@ -1826,13 +1829,21 @@ func _refuel_bus() -> void:
 			refuel_status_label.text = "STOP AT A FUEL STATION TO REFUEL"
 		return
 	var fuel_needed := 100.0 - fuel_percent
-	var cost := int(ceil(fuel_needed * 2.0))
-	if wallet_balance >= cost:
-		wallet_balance -= cost
-		fuel_percent = 100.0
+	if fuel_needed < 0.5:
 		if refuel_status_label:
-			refuel_status_label.text = "DIESEL REFILLED"
-		_update_hud()
+			refuel_status_label.text = "FUEL TANK IS ALREADY FULL"
+		return
+	var cost := int(ceil(fuel_needed * 2.0))
+	if wallet_balance < cost:
+		if refuel_status_label:
+			refuel_status_label.text = "NOT ENOUGH CASH  |  NEED ₹%d" % cost
+		return
+	wallet_balance -= cost
+	fuel_percent = 100.0
+	if refuel_status_label:
+		refuel_status_label.text = "DIESEL REFILLED  |  PAID ₹%d" % cost
+	_update_hud()
+	_save_progress()
 
 
 func _toggle_pause() -> void:
