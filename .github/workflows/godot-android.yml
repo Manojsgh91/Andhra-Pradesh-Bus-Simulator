@@ -46,7 +46,7 @@ jobs:
           packages: 'platform-tools'
       - name: Install Android build tools
         run: |
-          sdkmanager "platform-tools" "build-tools;34.0.0" "platforms;android-34" "ndk;23.2.8568313" "cmake;3.10.2.4988404"
+          sdkmanager "platform-tools" "build-tools;34.0.0" "platforms;android-34" "cmdline-tools;latest" "ndk;23.2.8568313" "cmake;3.10.2.4988404"
       - name: Download Godot 4.4 editor and Android export templates
         run: |
           wget -q https://github.com/godotengine/godot/releases/download/4.4-stable/Godot_v4.4-stable_linux.x86_64.zip -O godot.zip
@@ -76,7 +76,17 @@ jobs:
           set -euo pipefail
           APK="Godot/build/APBS-debug.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
+          APKANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          test -x "$APKANALYZER"
+          PACKAGE_ID="$("$APKANALYZER" manifest application-id "$APK")"
+          MIN_SDK="$("$APKANALYZER" manifest min-sdk "$APK")"
+          TARGET_SDK="$("$APKANALYZER" manifest target-sdk "$APK")"
+          test "$PACKAGE_ID" = "com.manoj.andhrapradeshbussimulator"
+          echo "Package: $PACKAGE_ID"
+          echo "Minimum SDK: $MIN_SDK"
+          echo "Target SDK: $TARGET_SDK"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$APK"
+          unzip -t "$APK" >/dev/null
           sha256sum "$APK"
           echo "APK size: $(stat -c%s "$APK") bytes"
       - name: Upload APK
