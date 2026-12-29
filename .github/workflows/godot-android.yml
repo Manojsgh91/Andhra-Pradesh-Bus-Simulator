@@ -71,6 +71,14 @@ jobs:
         run: |
           mkdir -p Godot/build
           godot-bin/Godot_v4.4-stable_linux.x86_64 --headless --verbose --path Godot --export-debug "Android Debug" build/APBS-debug.apk
+      - name: Verify exported Android APK
+        run: |
+          set -euo pipefail
+          APK="Godot/build/APBS-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
+          sha256sum "$APK"
+          echo "APK size: $(stat -c%s "$APK") bytes"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
