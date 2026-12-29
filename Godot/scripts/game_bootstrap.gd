@@ -322,27 +322,57 @@ func _create_road() -> void:
 			_add_box(self, Vector3(side * (ROAD_WIDTH * 0.5 - 0.48), 0.075, float(z - 7)), Vector3(0.12, 0.045, 0.20), Color(0.95, 0.78, 0.30))
 
 
+func _add_multimesh(parent: Node, source_mesh: Mesh, material: Material, transforms: Array[Transform3D], colors: Array[Color] = []) -> void:
+	# One draw-friendly MultiMesh node represents many repeated scenery objects.
+	if transforms.is_empty():
+		return
+	var multi_mesh := MultiMesh.new()
+	multi_mesh.transform_format = MultiMesh.TRANSFORM_3D
+	multi_mesh.use_colors = not colors.is_empty()
+	multi_mesh.mesh = source_mesh
+	multi_mesh.instance_count = transforms.size()
+	for index in range(transforms.size()):
+		multi_mesh.set_instance_transform(index, transforms[index])
+		if multi_mesh.use_colors and index < colors.size():
+			multi_mesh.set_instance_color(index, colors[index])
+	var scenery_batch := MultiMeshInstance3D.new()
+	scenery_batch.multimesh = multi_mesh
+	scenery_batch.material_override = material
+	parent.add_child(scenery_batch)
+
+
 func _create_roadside() -> void:
+	# Dense highway trees are batched into two MultiMeshes instead of hundreds of nodes.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 78123
+	var trunk_transforms: Array[Transform3D] = []
+	var crown_transforms: Array[Transform3D] = []
+	var crown_colors: Array[Color] = []
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.16
+	trunk_mesh.bottom_radius = 0.28
+	trunk_mesh.height = 2.0
+	var crown_mesh := SphereMesh.new()
+	crown_mesh.radius = 1.0
+	crown_mesh.height = 2.0
+	var trunk_material := StandardMaterial3D.new()
+	trunk_material.albedo_color = Color(0.30, 0.18, 0.09)
+	trunk_material.roughness = 1.0
+	var crown_material := StandardMaterial3D.new()
+	crown_material.vertex_color_use_as_albedo = true
+	crown_material.roughness = 1.0
 	for i in range(144):
 		var z := -12.0 - float(i) * 12.0
-		for side in [-1.0, 1.0]:
-			var x: float = side * rng.randf_range(12.0, 29.0)
+		for side: float in [-1.0, 1.0]:
+			var x := side * rng.randf_range(12.0, 29.0)
 			var trunk_height := rng.randf_range(2.0, 3.5)
-			_add_box(self, Vector3(x, trunk_height * 0.5, z), Vector3(0.35, trunk_height, 0.35), Color(0.30, 0.18, 0.09))
-			var crown := MeshInstance3D.new()
-			var crown_mesh := SphereMesh.new()
-			crown_mesh.radius = rng.randf_range(1.3, 2.1)
-			crown_mesh.height = crown_mesh.radius * 2.0
-			crown.mesh = crown_mesh
-			crown.position = Vector3(x, trunk_height + 1.2, z)
-			var crown_mat := StandardMaterial3D.new()
-			crown_mat.albedo_color = Color(0.12, rng.randf_range(0.28, 0.42), 0.13)
-			crown_mat.roughness = 1.0
-			crown.material_override = crown_mat
-			add_child(crown)
-
+			trunk_transforms.append(Transform3D(Basis().scaled(Vector3(0.35, trunk_height * 0.5, 0.35)), Vector3(x, trunk_height * 0.5, z)))
+			var crown_radius := rng.randf_range(1.3, 2.1)
+			crown_transforms.append(Transform3D(Basis().scaled(Vector3(crown_radius, crown_radius, crown_radius)), Vector3(x, trunk_height + 1.2, z)))
+			var green := rng.randf_range(0.28, 0.42)
+			crown_colors.append(Color(0.12, green, 0.13))
+	_add_multimesh(self, trunk_mesh, trunk_material, trunk_transforms)
+	_add_multimesh(self, crown_mesh, crown_material, crown_transforms, crown_colors)
 
 	# Andhra Pradesh route and kilometre boards along the highway.
 	var route_boards := ["VIJAYAWADA", "GUNTUR", "TENALI", "ONGOLE", "CHIRALA", "BAPATLA"]
@@ -360,57 +390,77 @@ func _create_roadside() -> void:
 		add_child(board_text)
 
 
-
 func _create_visual_polish() -> void:
-	# Lightweight procedural roadside dressing: palms, shrubs, reflectors and lamps.
+	# Palm trees, shrubs and road reflectors use instanced meshes for mobile efficiency.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 908172
+	var palm_trunks: Array[Transform3D] = []
+	var palm_crowns: Array[Transform3D] = []
+	var palm_colors: Array[Color] = []
+	var shrub_transforms: Array[Transform3D] = []
+	var shrub_colors: Array[Color] = []
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.16
+	trunk_mesh.bottom_radius = 0.28
+	trunk_mesh.height = 2.0
+	var crown_mesh := SphereMesh.new()
+	crown_mesh.radius = 1.0
+	crown_mesh.height = 2.0
+	var shrub_mesh := SphereMesh.new()
+	shrub_mesh.radius = 1.0
+	shrub_mesh.height = 1.5
+	var trunk_material := StandardMaterial3D.new()
+	trunk_material.albedo_color = Color(0.34, 0.20, 0.10)
+	trunk_material.roughness = 1.0
+	var foliage_material := StandardMaterial3D.new()
+	foliage_material.vertex_color_use_as_albedo = true
+	foliage_material.roughness = 1.0
+	var shrub_material := StandardMaterial3D.new()
+	shrub_material.vertex_color_use_as_albedo = true
+	shrub_material.roughness = 1.0
 	for i in range(44):
 		var z := -28.0 - float(i) * 48.0
 		for side: float in [-1.0, 1.0]:
 			var x := side * rng.randf_range(15.0, 24.0)
-			var trunk := MeshInstance3D.new()
-			var trunk_mesh := CylinderMesh.new()
-			trunk_mesh.top_radius = 0.16
-			trunk_mesh.bottom_radius = 0.28
-			trunk_mesh.height = 4.2
-			trunk.mesh = trunk_mesh
-			trunk.position = Vector3(x, 2.1, z)
-			var trunk_mat := StandardMaterial3D.new()
-			trunk_mat.albedo_color = Color(0.34, 0.20, 0.10)
-			trunk_mat.roughness = 1.0
-			trunk.material_override = trunk_mat
-			add_child(trunk)
-			var crown := MeshInstance3D.new()
-			var crown_mesh := SphereMesh.new()
-			crown_mesh.radius = 1.45
-			crown_mesh.height = 2.1
-			crown.mesh = crown_mesh
-			crown.position = Vector3(x, 4.25, z)
-			var crown_mat := StandardMaterial3D.new()
-			crown_mat.albedo_color = Color(0.12, rng.randf_range(0.30, 0.43), 0.12)
-			crown_mat.roughness = 1.0
-			crown.material_override = crown_mat
-			add_child(crown)
+			palm_trunks.append(Transform3D(Basis().scaled(Vector3(0.28, 2.1, 0.28)), Vector3(x, 2.1, z)))
+			palm_crowns.append(Transform3D(Basis().scaled(Vector3(1.45, 1.05, 1.45)), Vector3(x, 4.25, z)))
+			palm_colors.append(Color(0.12, rng.randf_range(0.30, 0.43), 0.12))
 			if i % 2 == 0:
-				var shrub := MeshInstance3D.new()
-				var shrub_mesh := SphereMesh.new()
-				shrub_mesh.radius = rng.randf_range(0.65, 1.0)
-				shrub_mesh.height = shrub_mesh.radius * 1.5
-				shrub.mesh = shrub_mesh
-				shrub.position = Vector3(x + side * 3.0, 0.55, z + 12.0)
-				var shrub_mat := StandardMaterial3D.new()
-				shrub_mat.albedo_color = Color(0.20, 0.34, 0.13)
-				shrub_mat.roughness = 1.0
-				shrub.material_override = shrub_mat
-				add_child(shrub)
+				var radius := rng.randf_range(0.65, 1.0)
+				shrub_transforms.append(Transform3D(Basis().scaled(Vector3(radius, radius * 0.75, radius)), Vector3(x + side * 3.0, 0.55, z + 12.0)))
+				shrub_colors.append(Color(0.20, rng.randf_range(0.29, 0.39), 0.13))
+	_add_multimesh(self, trunk_mesh, trunk_material, palm_trunks)
+	_add_multimesh(self, crown_mesh, foliage_material, palm_crowns, palm_colors)
+	_add_multimesh(self, shrub_mesh, shrub_material, shrub_transforms, shrub_colors)
+
+	# Batch the repeated amber studs and red-topped roadside posts.
+	var reflector_transforms: Array[Transform3D] = []
+	var post_transforms: Array[Transform3D] = []
+	var post_cap_transforms: Array[Transform3D] = []
 	for i in range(52):
 		var z := -18.0 - float(i) * 42.0
 		for side: float in [-1.0, 1.0]:
-			_add_box(self, Vector3(side * 7.18, 0.18, z), Vector3(0.12, 0.28, 0.32), Color(0.92, 0.82, 0.48))
+			reflector_transforms.append(Transform3D(Basis.IDENTITY, Vector3(side * 7.18, 0.18, z)))
 			if i % 2 == 0:
-				_add_box(self, Vector3(side * 7.7, 0.42, z), Vector3(0.16, 0.84, 0.16), Color(0.82, 0.84, 0.78))
-				_add_box(self, Vector3(side * 7.7, 0.65, z), Vector3(0.18, 0.18, 0.18), Color(0.86, 0.12, 0.06))
+				post_transforms.append(Transform3D(Basis.IDENTITY, Vector3(side * 7.7, 0.42, z)))
+				post_cap_transforms.append(Transform3D(Basis.IDENTITY, Vector3(side * 7.7, 0.65, z)))
+	var reflector_mesh := BoxMesh.new()
+	reflector_mesh.size = Vector3(0.12, 0.28, 0.32)
+	var reflector_material := StandardMaterial3D.new()
+	reflector_material.albedo_color = Color(0.92, 0.82, 0.48)
+	var post_mesh := BoxMesh.new()
+	post_mesh.size = Vector3(0.16, 0.84, 0.16)
+	var post_material := StandardMaterial3D.new()
+	post_material.albedo_color = Color(0.82, 0.84, 0.78)
+	var cap_mesh := BoxMesh.new()
+	cap_mesh.size = Vector3(0.18, 0.18, 0.18)
+	var cap_material := StandardMaterial3D.new()
+	cap_material.albedo_color = Color(0.86, 0.12, 0.06)
+	_add_multimesh(self, reflector_mesh, reflector_material, reflector_transforms)
+	_add_multimesh(self, post_mesh, post_material, post_transforms)
+	_add_multimesh(self, cap_mesh, cap_material, post_cap_transforms)
+
+	# Keep the six individually controlled street lamps for the day/night system.
 	for i in range(6):
 		var z := -70.0 - float(i) * 340.0
 		for side: float in [-1.0, 1.0]:
