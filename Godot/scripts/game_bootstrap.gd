@@ -87,7 +87,7 @@ var door_button: Button
 var door_tween: Tween
 var stop_passenger_groups: Array = []
 var onboard_passenger_nodes: Array[Node3D] = []
-var bus_wheels: Array[MeshInstance3D] = []
+var bus_wheels: Array[Node3D] = []
 var bus_livery_parts: Array[MeshInstance3D] = []
 var bus_livery_index := 0
 var bus_livery_names := ["APSRTC RED", "COASTAL BLUE", "GOLD EXPRESS", "GREEN HIGHWAY"]
@@ -366,7 +366,7 @@ func _create_roadside() -> void:
 		for side: float in [-1.0, 1.0]:
 			var x := side * rng.randf_range(12.0, 29.0)
 			var trunk_height := rng.randf_range(2.0, 3.5)
-			trunk_transforms.append(Transform3D(Basis().scaled(Vector3(0.35, trunk_height * 0.5, 0.35)), Vector3(x, trunk_height * 0.5, z)))
+			trunk_transforms.append(Transform3D(Basis().scaled(Vector3(0.625, trunk_height * 0.5, 0.625)), Vector3(x, trunk_height * 0.5, z)))
 			var crown_radius := rng.randf_range(1.3, 2.1)
 			crown_transforms.append(Transform3D(Basis().scaled(Vector3(crown_radius, crown_radius, crown_radius)), Vector3(x, trunk_height + 1.2, z)))
 			var green := rng.randf_range(0.28, 0.42)
@@ -422,7 +422,7 @@ func _create_visual_polish() -> void:
 		var z := -28.0 - float(i) * 48.0
 		for side: float in [-1.0, 1.0]:
 			var x := side * rng.randf_range(15.0, 24.0)
-			palm_trunks.append(Transform3D(Basis().scaled(Vector3(0.28, 2.1, 0.28)), Vector3(x, 2.1, z)))
+			palm_trunks.append(Transform3D(Basis().scaled(Vector3(1.0, 2.1, 1.0)), Vector3(x, 2.1, z)))
 			palm_crowns.append(Transform3D(Basis().scaled(Vector3(1.45, 1.05, 1.45)), Vector3(x, 4.25, z)))
 			palm_colors.append(Color(0.12, rng.randf_range(0.30, 0.43), 0.12))
 			if i % 2 == 0:
