@@ -170,6 +170,7 @@ func _physics_process(delta: float) -> void:
 
 	if fuel_percent <= 0.0:
 		throttle = false
+		reversing = false
 	# Passenger-door interlock: the coach must remain stationary while the door is open.
 	# This prevents driving away with passengers exposed at a stop.
 	if door_open:
@@ -1777,7 +1778,13 @@ func _fill_engine_audio() -> void:
 
 
 func _update_engine(delta: float, throttle: bool) -> void:
-	if speed < 0.5:
+	if speed < -0.5:
+		# Reverse is displayed as R and uses a lower-speed diesel load curve.
+		current_gear = 0
+		var reverse_load := clampf(absf(speed) / 8.0, 0.0, 1.0)
+		var reverse_rpm := 1050.0 + reverse_load * 1250.0
+		engine_rpm = move_toward(engine_rpm, reverse_rpm, 2200.0 * delta)
+	elif speed < 0.5:
 		current_gear = 1
 		engine_rpm = move_toward(engine_rpm, 750.0 if not throttle else 1250.0, 1800.0 * delta)
 	else:
@@ -1787,7 +1794,7 @@ func _update_engine(delta: float, throttle: bool) -> void:
 		if throttle:
 			target_rpm += 350.0
 		engine_rpm = move_toward(engine_rpm, target_rpm, 2400.0 * delta)
-	if throttle and speed > 0.0:
+	if absf(speed) > 0.0 and (throttle or speed < -0.5):
 		fuel_percent = maxf(0.0, fuel_percent - 0.012 * delta)
 
 
@@ -1799,7 +1806,8 @@ func _update_hud() -> void:
 	if route_label:
 		route_label.text = "NEXT: %s  |  PASSENGERS: %d  |  FARE: ₹%d" % [stop_names[current_stop_index], passenger_count, fare_earned]
 	if engine_label:
-		engine_label.text = "GEAR %d  |  RPM %04d  |  FUEL %.1f%%  |  CASH ₹%d" % [current_gear, int(engine_rpm), fuel_percent, wallet_balance]
+		var gear_display := "R" if current_gear == 0 else str(current_gear)
+		engine_label.text = "GEAR %s  |  RPM %04d  |  FUEL %.1f%%  |  CASH ₹%d" % [gear_display, int(engine_rpm), fuel_percent, wallet_balance]
 	if save_label and not game_paused:
 		save_label.text = "ROUTE %d/%d  |  MISSION STOPS %d/%d" % [current_stop_index + 1, stop_names.size(), completed_stops % mission_target_stops, mission_target_stops]
 
