@@ -1804,6 +1804,10 @@ func _create_mobile_ui() -> void:
 	save_label.add_theme_color_override("font_color", Color(0.94, 0.9, 0.72))
 	layer.add_child(save_label)
 
+	# Expose the saved coach paint selector as an in-game touch control.
+	var livery_button := _make_control_button(layer, "BUS SKIN", Vector2(24, 236), 112, 36)
+	livery_button.pressed.connect(_cycle_bus_livery)
+
 	_create_menu_overlay(layer, screen)
 	passenger_dialogue_label = Label.new()
 	var dialogue_width := maxf(180.0, minf(500.0, screen.x - 32.0))
