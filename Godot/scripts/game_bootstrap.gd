@@ -1650,7 +1650,9 @@ func _create_mobile_ui() -> void:
 
 	# Multi-zone coach instrument panel: speed, tachometer, gear, fuel and trip readouts.
 	var cluster := Panel.new()
-	cluster.position = Vector2(screen.x * 0.5 - 310.0, screen.y - 148.0)
+	var cluster_scale := minf(1.0, screen.x / 900.0)
+	cluster.scale = Vector2(cluster_scale, cluster_scale)
+	cluster.position = Vector2((screen.x - 620.0 * cluster_scale) * 0.5, screen.y - 148.0 * cluster_scale)
 	cluster.size = Vector2(620, 126)
 	cluster.add_theme_stylebox_override("panel", _button_style(Color(0.006, 0.012, 0.018, 0.94)))
 	layer.add_child(cluster)
