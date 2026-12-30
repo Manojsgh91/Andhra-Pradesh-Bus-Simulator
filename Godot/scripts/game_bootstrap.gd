@@ -88,6 +88,7 @@ var door_tween: Tween
 var stop_passenger_groups: Array = []
 var onboard_passenger_nodes: Array[Node3D] = []
 var bus_wheels: Array[Node3D] = []
+var front_steer_wheels: Array[Node3D] = []
 var bus_livery_parts: Array[MeshInstance3D] = []
 var bus_livery_index := 0
 var bus_livery_names := ["APSRTC RED", "COASTAL BLUE", "GOLD EXPRESS", "GREEN HIGHWAY"]
@@ -207,6 +208,8 @@ func _physics_process(delta: float) -> void:
 		bus.rotation.y -= steering * STEERING_RATE * delta * steering_speed_factor * direction_sign
 	for wheel in bus_wheels:
 		wheel.rotate_object_local(Vector3.RIGHT, speed * delta / 0.55)
+	for front_wheel in front_steer_wheels:
+		front_wheel.rotation.y = lerpf(front_wheel.rotation.y, -steering * 0.28, 1.0 - exp(-7.0 * delta))
 	if bus_visual:
 		bus_visual.rotation.z = lerpf(bus_visual.rotation.z, -steering * 0.045 * clampf(absf(speed) / 8.0, 0.0, 1.0), 1.0 - exp(-5.0 * delta))
 	if steering_wheel_visual:
@@ -1360,12 +1363,16 @@ func _create_bus() -> void:
 			wheel.material_override = wheel_mat
 			bus_visual.add_child(wheel)
 			bus_wheels.append(wheel)
+			if z < 0.0:
+				front_steer_wheels.append(wheel)
 
 			# Metallic outer hub and six lug details rotate together with each wheel.
 			var hub_root := Node3D.new()
 			hub_root.position = Vector3(side * 1.375, 0.58, z)
 			bus_visual.add_child(hub_root)
 			bus_wheels.append(hub_root)
+			if z < 0.0:
+				front_steer_wheels.append(hub_root)
 			var hub := MeshInstance3D.new()
 			var hub_mesh := CylinderMesh.new()
 			hub_mesh.top_radius = 0.235
