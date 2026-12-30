@@ -1486,14 +1486,15 @@ func _toggle_headlights() -> void:
 
 
 func _create_camera() -> void:
+	camera_mode = 3
 	camera = Camera3D.new()
 	camera.fov = 72.0
 	camera.near = 0.08
 	camera.far = 1800.0
 	add_child(camera)
 	camera.make_current()
-	camera.global_position = bus.global_position + Vector3(0, 5.4, 10.5)
-	camera.look_at(bus.global_position + Vector3(0, 1.2, -3.0), Vector3.UP)
+	camera.global_position = bus.global_position + Vector3(0, 3.0, -11.5)
+	camera.look_at(bus.global_position + Vector3(0, 1.45, 1.0), Vector3.UP)
 
 
 func _update_camera(delta: float) -> void:
@@ -1545,113 +1546,189 @@ func _create_mobile_ui() -> void:
 	add_child(layer)
 	var screen := get_viewport().get_visible_rect().size
 
-	# Driving controls use four distinct touch zones across the lower screen.
-	# The spacing is based on the smaller phone width so circles do not overlap on portrait/narrow displays.
-	var drive_radius := clampf(screen.x * 0.065, 24.0, 34.0)
-	var drive_y := screen.y - drive_radius - 30.0
-	_make_touch_control(layer, "◀", "steer_left", Vector2(screen.x * 0.12, drive_y), drive_radius)
-	_make_touch_control(layer, "▶", "steer_right", Vector2(screen.x * 0.29, drive_y), drive_radius)
-	_make_touch_control(layer, "BRAKE", "brake", Vector2(screen.x * 0.53, drive_y), drive_radius)
-	_make_touch_control(layer, "ACCEL", "accelerate", Vector2(screen.x * 0.73, drive_y), drive_radius)
+	# Route card and compact navigation schematic, inspired by a real coach dashboard.
+	var route_card := Panel.new()
+	route_card.position = Vector2(24, 20)
+	route_card.size = Vector2(244, 174)
+	route_card.add_theme_stylebox_override("panel", _button_style(Color(0.015, 0.025, 0.035, 0.78)))
+	layer.add_child(route_card)
+	var route_heading := Label.new()
+	route_heading.text = "◆  APSRTC  •  LIVE ROUTE"
+	route_heading.position = Vector2(16, 10)
+	route_heading.size = Vector2(212, 24)
+	route_heading.add_theme_font_size_override("font_size", 14)
+	route_heading.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35))
+	route_card.add_child(route_heading)
+	var route_map := Label.new()
+	route_map.text = "       ╱╲\n      ╱  ╲\n─────╱    ╲────\n    ●      │\n    │      │\n────┴──────┘"
+	route_map.position = Vector2(12, 32)
+	route_map.size = Vector2(214, 100)
+	route_map.add_theme_font_size_override("font_size", 17)
+	route_map.add_theme_color_override("font_color", Color(0.9, 0.93, 0.94))
+	route_card.add_child(route_map)
+	var route_time := Label.new()
+	route_time.text = "●  ANDHRA HIGHWAY  |  450 KM"
+	route_time.position = Vector2(12, 142)
+	route_time.size = Vector2(220, 22)
+	route_time.add_theme_font_size_override("font_size", 11)
+	route_time.add_theme_color_override("font_color", Color(0.86, 0.9, 0.94))
+	route_card.add_child(route_time)
 
-	# RIGHT SIDE: vehicle functions grouped vertically, away from the road centre.
-	var control_x := screen.x - 104.0
-	var camera_button := _make_control_button(layer, "CAMERA", Vector2(control_x, 26), 104, 40)
-	camera_button.pressed.connect(_cycle_camera)
+	# Compact two-row vehicle function panel keeps the road view clear.
+	var controls_panel := Panel.new()
+	controls_panel.position = Vector2(screen.x - 416.0, 18)
+	controls_panel.size = Vector2(394, 94)
+	controls_panel.add_theme_stylebox_override("panel", _button_style(Color(0.015, 0.025, 0.035, 0.68)))
+	layer.add_child(controls_panel)
+	var top_controls := [
+		["CAM", Callable(self, "_cycle_camera")],
+		["HORN", Callable(self, "_honk")],
+		["WIPER", Callable(self, "_toggle_wipers")],
+		["LIGHT", Callable(self, "_toggle_headlights")],
+		["HAZ", Callable(self, "_toggle_hazards")]
+	]
+	for i in range(top_controls.size()):
+		var item: Array = top_controls[i]
+		var button := _make_control_button(layer, str(item[0]), Vector2(screen.x - 408.0 + float(i) * 78.0, 26), 70, 32)
+		button.pressed.connect(item[1])
+	var second_controls := [
+		["DOOR", Callable(self, "_toggle_passenger_door")],
+		["WEATHER", Callable(self, "_cycle_weather")],
+		["SAVE", Callable(self, "_save_progress")],
+		["FUEL", Callable(self, "_refuel_bus")],
+		["PAUSE", Callable(self, "_toggle_pause")]
+	]
+	for i in range(second_controls.size()):
+		var item: Array = second_controls[i]
+		var button := _make_control_button(layer, str(item[0]), Vector2(screen.x - 408.0 + float(i) * 78.0, 66), 70, 32)
+		button.pressed.connect(item[1])
+		if str(item[0]) == "PAUSE":
+			button.process_mode = Node.PROCESS_MODE_ALWAYS
+
 	camera_label = Label.new()
-	camera_label.text = "360 ORBIT"
-	camera_label.position = Vector2(screen.x - 210, 70)
-	camera_label.size = Vector2(205, 26)
+	camera_label.text = "REAR CHASE"
+	camera_label.position = Vector2(screen.x - 416.0, 116)
+	camera_label.size = Vector2(390, 22)
 	camera_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	camera_label.add_theme_font_size_override("font_size", 14)
-	camera_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.48))
+	camera_label.add_theme_font_size_override("font_size", 13)
+	camera_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.42))
 	layer.add_child(camera_label)
 
-	var horn_button := _make_control_button(layer, "HORN", Vector2(control_x, 116), 92, 40)
-	horn_button.button_down.connect(_honk)
-	horn_button.button_up.connect(_stop_horn)
-	var wiper_button := _make_control_button(layer, "WIPERS", Vector2(control_x, 154), 92, 38)
-	wiper_button.pressed.connect(_toggle_wipers)
-	var light_button := _make_control_button(layer, "LIGHTS", Vector2(control_x, 196), 92, 38)
-	light_button.pressed.connect(_toggle_headlights)
-	var handbrake_button := _make_control_button(layer, "HANDBRAKE", Vector2(control_x, 238), 104, 38)
-	handbrake_button.button_down.connect(func(): handbrake_pressed = true)
-	handbrake_button.button_up.connect(func(): handbrake_pressed = false)
-	var reverse_button := _make_control_button(layer, "REVERSE", Vector2(control_x, 280), 92, 38)
+	# Large steering-wheel graphic with independent left/right touch zones.
+	var wheel_center := Vector2(150.0, screen.y - 132.0)
+	var wheel_visual := Panel.new()
+	wheel_visual.position = wheel_center - Vector2(112, 112)
+	wheel_visual.size = Vector2(224, 224)
+	var wheel_style := StyleBoxFlat.new()
+	wheel_style.bg_color = Color(0.015, 0.025, 0.035, 0.22)
+	wheel_style.border_color = Color(0.88, 0.92, 0.94, 0.85)
+	wheel_style.set_border_width_all(3)
+	wheel_style.set_corner_radius_all(112)
+	wheel_visual.add_theme_stylebox_override("panel", wheel_style)
+	wheel_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(wheel_visual)
+	var wheel_mark := Label.new()
+	wheel_mark.text = "╲   ◉   ╱\n  ╲___╱"
+	wheel_mark.position = wheel_center - Vector2(86, 54)
+	wheel_mark.size = Vector2(172, 108)
+	wheel_mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wheel_mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	wheel_mark.add_theme_font_size_override("font_size", 31)
+	wheel_mark.add_theme_color_override("font_color", Color(0.94, 0.96, 0.97))
+	wheel_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(wheel_mark)
+	_make_touch_control(layer, "◀", "steer_left", wheel_center + Vector2(-62, 0), 48.0)
+	_make_touch_control(layer, "▶", "steer_right", wheel_center + Vector2(62, 0), 48.0)
+
+	# Instrument cluster: speed, revs, gear and operating status stay together at the bottom.
+	var cluster := Panel.new()
+	cluster.position = Vector2(screen.x * 0.5 - 250.0, screen.y - 132.0)
+	cluster.size = Vector2(500, 112)
+	cluster.add_theme_stylebox_override("panel", _button_style(Color(0.008, 0.015, 0.02, 0.86)))
+	layer.add_child(cluster)
+	speed_label = Label.new()
+	speed_label.position = Vector2(20, 8)
+	speed_label.size = Vector2(190, 62)
+	speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	speed_label.add_theme_font_size_override("font_size", 42)
+	speed_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+	cluster.add_child(speed_label)
+	var speed_caption := Label.new()
+	speed_caption.text = "km/h  •  SPEED"
+	speed_caption.position = Vector2(20, 66)
+	speed_caption.size = Vector2(190, 20)
+	speed_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	speed_caption.add_theme_font_size_override("font_size", 12)
+	speed_caption.add_theme_color_override("font_color", Color(0.68, 0.76, 0.8))
+	cluster.add_child(speed_caption)
+	engine_label = Label.new()
+	engine_label.position = Vector2(230, 12)
+	engine_label.size = Vector2(245, 34)
+	engine_label.add_theme_font_size_override("font_size", 23)
+	engine_label.add_theme_color_override("font_color", Color(0.36, 1.0, 0.48))
+	cluster.add_child(engine_label)
+	distance_label = Label.new()
+	distance_label.position = Vector2(230, 49)
+	distance_label.size = Vector2(245, 22)
+	distance_label.add_theme_font_size_override("font_size", 13)
+	distance_label.add_theme_color_override("font_color", Color(0.86, 0.9, 0.92))
+	cluster.add_child(distance_label)
+	route_label = Label.new()
+	route_label.position = Vector2(230, 74)
+	route_label.size = Vector2(250, 22)
+	route_label.add_theme_font_size_override("font_size", 12)
+	route_label.add_theme_color_override("font_color", Color(1.0, 0.83, 0.38))
+	cluster.add_child(route_label)
+
+	# Right-side gear selector and large accelerator/brake touch pads.
+	var gear_panel := Panel.new()
+	gear_panel.position = Vector2(screen.x - 230.0, screen.y - 210.0)
+	gear_panel.size = Vector2(72, 160)
+	gear_panel.add_theme_stylebox_override("panel", _button_style(Color(0.01, 0.02, 0.03, 0.78)))
+	layer.add_child(gear_panel)
+	var drive_button := _make_control_button(layer, "D", Vector2(screen.x - 222.0, screen.y - 198.0), 56, 54)
+	drive_button.pressed.connect(func(): reverse_pressed = false)
+	var reverse_button := _make_control_button(layer, "R", Vector2(screen.x - 222.0, screen.y - 136.0), 56, 54)
 	reverse_button.button_down.connect(func(): reverse_pressed = true)
 	reverse_button.button_up.connect(func(): reverse_pressed = false)
-	var left_signal_button := _make_control_button(layer, "LEFT SIG", Vector2(control_x, 322), 92, 38)
-	left_signal_button.pressed.connect(func(): indicator_left_on = not indicator_left_on; indicator_right_on = false)
-	var right_signal_button := _make_control_button(layer, "RIGHT SIG", Vector2(control_x, 364), 92, 38)
-	right_signal_button.pressed.connect(func(): indicator_right_on = not indicator_right_on; indicator_left_on = false)
-	door_button = _make_control_button(layer, "DOOR", Vector2(control_x, 406), 92, 38)
-	door_button.pressed.connect(_toggle_passenger_door)
-	var weather_button := _make_control_button(layer, "WEATHER", Vector2(control_x, 448), 92, 38)
-	weather_button.pressed.connect(_cycle_weather)
-	var save_button := _make_control_button(layer, "SAVE", Vector2(control_x, 490), 92, 38)
-	save_button.pressed.connect(_save_progress)
-	var refuel_button := _make_control_button(layer, "REFUEL", Vector2(control_x, 532), 92, 38)
-	refuel_button.pressed.connect(_refuel_bus)
-
-	var pause_button := _make_control_button(layer, "Ⅱ", Vector2(screen.x - 66, screen.y - 52), 48, 40)
-	pause_button.process_mode = Node.PROCESS_MODE_ALWAYS
-	pause_button.pressed.connect(_toggle_pause)
+	_make_touch_control(layer, "BRAKE", "brake", Vector2(screen.x - 126.0, screen.y - 90.0), 48.0)
+	_make_touch_control(layer, "ACCEL", "accelerate", Vector2(screen.x - 54.0, screen.y - 90.0), 48.0)
 
 	weather_label = Label.new()
-	weather_label.text = "WEATHER: CLEAR"
-	weather_label.position = Vector2(screen.x - 250, 26)
-	weather_label.size = Vector2(135, 24)
+	weather_label.text = "CLEAR"
+	weather_label.position = Vector2(screen.x - 410.0, 142)
+	weather_label.size = Vector2(180, 22)
 	weather_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	weather_label.add_theme_font_size_override("font_size", 13)
+	weather_label.add_theme_font_size_override("font_size", 12)
 	weather_label.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
 	layer.add_child(weather_label)
 	refuel_status_label = Label.new()
-	refuel_status_label.position = Vector2(screen.x - 300, 54)
-	refuel_status_label.size = Vector2(185, 28)
+	refuel_status_label.position = Vector2(screen.x - 410.0, 164)
+	refuel_status_label.size = Vector2(180, 26)
 	refuel_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	refuel_status_label.add_theme_font_size_override("font_size", 12)
+	refuel_status_label.add_theme_font_size_override("font_size", 11)
 	refuel_status_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.52))
 	layer.add_child(refuel_status_label)
-
 	horn_label = Label.new()
-	horn_label.position = Vector2(screen.x * 0.5 - 100, 24)
-	horn_label.size = Vector2(200, 32)
+	horn_label.position = Vector2(screen.x * 0.5 - 180.0, 118)
+	horn_label.size = Vector2(360, 28)
 	horn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	horn_label.add_theme_font_size_override("font_size", 20)
+	horn_label.add_theme_font_size_override("font_size", 17)
 	horn_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.18))
 	layer.add_child(horn_label)
-
 	save_label = Label.new()
-	save_label.text = "CAREER  |  STOPS: %d/%d" % [completed_stops % mission_target_stops, mission_target_stops]
-	save_label.add_theme_font_size_override("font_size", 15)
-	save_label.add_theme_color_override("font_color", Color(0.95, 0.9, 0.72))
-	save_label.position = Vector2(22, 126)
+	save_label.text = "ROUTE 1  •  SERVICE READY"
+	save_label.position = Vector2(24, 202)
+	save_label.size = Vector2(240, 22)
+	save_label.add_theme_font_size_override("font_size", 12)
+	save_label.add_theme_color_override("font_color", Color(0.94, 0.9, 0.72))
 	layer.add_child(save_label)
 
-	var hud := VBoxContainer.new()
-	hud.position = Vector2(22, 18)
-	layer.add_child(hud)
-	speed_label = Label.new()
-	speed_label.add_theme_font_size_override("font_size", 28)
-	speed_label.add_theme_color_override("font_color", Color.WHITE)
-	hud.add_child(speed_label)
-	distance_label = Label.new()
-	distance_label.add_theme_font_size_override("font_size", 18)
-	distance_label.add_theme_color_override("font_color", Color.WHITE)
-	hud.add_child(distance_label)
-	route_label = Label.new()
-	route_label.add_theme_font_size_override("font_size", 18)
-	route_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
-	hud.add_child(route_label)
-	engine_label = Label.new()
-	engine_label.add_theme_font_size_override("font_size", 18)
-	engine_label.add_theme_color_override("font_color", Color(0.85, 0.93, 1.0))
-	hud.add_child(engine_label)
 	_create_menu_overlay(layer, screen)
 	passenger_dialogue_label = Label.new()
 	var dialogue_width := maxf(180.0, minf(500.0, screen.x - 32.0))
-	passenger_dialogue_label.position = Vector2((screen.x - dialogue_width) * 0.5, 92.0)
-	passenger_dialogue_label.size = Vector2(dialogue_width, 72.0)
+	passenger_dialogue_label.position = Vector2((screen.x - dialogue_width) * 0.5, 152.0)
+	passenger_dialogue_label.size = Vector2(dialogue_width, 60.0)
 	passenger_dialogue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	passenger_dialogue_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	passenger_dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1664,56 +1741,74 @@ func _create_mobile_ui() -> void:
 	_update_hud()
 
 
+func _toggle_hazards() -> void:
+	var was_active := indicator_left_on and indicator_right_on
+	indicator_left_on = not was_active
+	indicator_right_on = not was_active
+
+
 func _make_control_button(layer: CanvasLayer, caption: String, position: Vector2, width: float, height: float) -> Button:
 	var button := _make_button(caption, width, height)
 	button.position = position
 	button.custom_minimum_size = Vector2(width, height)
 	button.size = Vector2(width, height)
-	button.add_theme_font_size_override("font_size", 15)
+	button.add_theme_font_size_override("font_size", 13)
 	layer.add_child(button)
 	return button
 
 
 func _create_menu_overlay(layer: CanvasLayer, screen: Vector2) -> void:
 	menu_overlay = Panel.new()
-	menu_overlay.position = screen * 0.5 - Vector2(190, 170)
-	menu_overlay.size = Vector2(380, 340)
+	menu_overlay.position = Vector2.ZERO
+	menu_overlay.size = screen
 	menu_overlay.z_index = 20
-	menu_overlay.add_theme_stylebox_override("panel", _button_style(Color(0.025, 0.055, 0.09, 0.97)))
+	var clear_style := StyleBoxFlat.new()
+	clear_style.bg_color = Color(0.015, 0.025, 0.04, 0.10)
+	menu_overlay.add_theme_stylebox_override("panel", clear_style)
 	layer.add_child(menu_overlay)
-	var content := VBoxContainer.new()
-	content.position = Vector2(24, 22)
-	content.size = Vector2(332, 296)
-	content.add_theme_constant_override("separation", 14)
-	menu_overlay.add_child(content)
+
+	var top_bar := Panel.new()
+	top_bar.position = Vector2.ZERO
+	top_bar.size = Vector2(screen.x, 58)
+	top_bar.add_theme_stylebox_override("panel", _button_style(Color(0.01, 0.015, 0.02, 0.72)))
+	menu_overlay.add_child(top_bar)
+	var top_title := Label.new()
+	top_title.text = "MAIN MENU"
+	top_title.position = Vector2(38, 10)
+	top_title.size = Vector2(260, 40)
+	top_title.add_theme_font_size_override("font_size", 27)
+	top_title.add_theme_color_override("font_color", Color.WHITE)
+	top_bar.add_child(top_title)
+
 	menu_title = Label.new()
 	menu_title.text = "ANDHRA PRADESH\nBUS SIMULATOR"
-	menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	menu_title.add_theme_font_size_override("font_size", 26)
-	menu_title.add_theme_color_override("font_color", Color(1.0, 0.84, 0.42))
-	content.add_child(menu_title)
+	menu_title.position = Vector2(48, 92)
+	menu_title.size = Vector2(minf(520.0, screen.x * 0.42), 118)
+	menu_title.add_theme_font_size_override("font_size", 35)
+	menu_title.add_theme_color_override("font_color", Color(1.0, 0.78, 0.12))
+	menu_overlay.add_child(menu_title)
 	menu_message = Label.new()
-	menu_message.text = "INTERCITY SERVICE  •  ANDHRA ROUTE"
-	menu_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	menu_message.add_theme_font_size_override("font_size", 14)
-	menu_message.add_theme_color_override("font_color", Color(0.84, 0.9, 0.94))
-	content.add_child(menu_message)
-	start_button = _make_button("START DRIVING", 300, 54)
-	start_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	content.add_child(start_button)
+	menu_message.text = "COACH SERVICE  •  VIJAYAWADA – NUZVID"
+	menu_message.position = Vector2(52, 208)
+	menu_message.size = Vector2(490, 34)
+	menu_message.add_theme_font_size_override("font_size", 17)
+	menu_message.add_theme_color_override("font_color", Color(0.92, 0.95, 0.98))
+	menu_overlay.add_child(menu_message)
+
+	start_button = _make_button("DRIVE  ▶", 250, 76)
+	start_button.position = Vector2(screen.x - 292.0, screen.y - 112.0)
+	start_button.add_theme_font_size_override("font_size", 28)
+	start_button.add_theme_color_override("font_color", Color.WHITE)
+	menu_overlay.add_child(start_button)
 	start_button.pressed.connect(_start_or_resume_game)
+
 	var menu_help := Label.new()
-	menu_help.text = "Stop at bus stands, open the door\nand collect passengers and fares."
-	menu_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	menu_help.add_theme_font_size_override("font_size", 14)
-	menu_help.add_theme_color_override("font_color", Color(0.75, 0.82, 0.88))
-	content.add_child(menu_help)
-	var exit_hint := Label.new()
-	exit_hint.text = "CAMERA button changes driving views"
-	exit_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	exit_hint.add_theme_font_size_override("font_size", 13)
-	exit_hint.add_theme_color_override("font_color", Color(0.68, 0.75, 0.8))
-	content.add_child(exit_hint)
+	menu_help.text = "YOUR ROUTE. YOUR COACH. YOUR ANDHRA."
+	menu_help.position = Vector2(48, screen.y - 58.0)
+	menu_help.size = Vector2(520, 30)
+	menu_help.add_theme_font_size_override("font_size", 15)
+	menu_help.add_theme_color_override("font_color", Color(0.9, 0.92, 0.94))
+	menu_overlay.add_child(menu_help)
 	menu_overlay.visible = true
 
 
@@ -1721,14 +1816,13 @@ func _start_or_resume_game() -> void:
 	game_started = true
 	game_paused = false
 	get_tree().paused = false
+	camera_mode = 1
+	if camera:
+		_update_camera(1.0)
 	if menu_overlay:
 		menu_overlay.visible = false
 	if start_button:
 		start_button.text = "RESUME"
-
-
-
-
 func _make_touch_control(layer: CanvasLayer, caption: String, action_name: String, touch_position: Vector2, radius: float) -> void:
 	var touch := TouchScreenButton.new()
 	touch.action = action_name
