@@ -160,7 +160,11 @@ func _input(event: InputEvent) -> void:
 	# Drag in the open centre of the screen to orbit the exterior 360-degree camera.
 	if camera_mode == 0 and event is InputEventScreenDrag:
 		var screen_size := get_viewport().get_visible_rect().size
-		if event.position.x > 185.0 and event.position.x < screen_size.x - 220.0 and event.position.y < screen_size.y - 145.0:
+		# Keep a usable drag-to-orbit area between the steering and pedal touch zones.
+		var left_safe_margin := minf(185.0, screen_size.x * 0.20)
+		var right_safe_margin := minf(220.0, screen_size.x * 0.22)
+		var bottom_safe_margin := minf(145.0, screen_size.y * 0.20)
+		if event.position.x > left_safe_margin and event.position.x < screen_size.x - right_safe_margin and event.position.y < screen_size.y - bottom_safe_margin:
 			orbit_yaw -= event.relative.x * 0.008
 			orbit_pitch = clampf(orbit_pitch + event.relative.y * 0.004, -0.12, 1.05)
 	elif camera_mode == 0 and event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
