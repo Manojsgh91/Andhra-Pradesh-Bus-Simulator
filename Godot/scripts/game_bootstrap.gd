@@ -180,6 +180,7 @@ func _physics_process(delta: float) -> void:
 		throttle = false
 		reversing = false
 		handbraking = true
+	var speed_before_control := speed
 	if handbraking:
 		speed = move_toward(speed, 0.0, BRAKE_POWER * 1.8 * delta)
 	elif reversing:
@@ -190,6 +191,11 @@ func _physics_process(delta: float) -> void:
 		speed = move_toward(speed, MAX_SPEED, ACCELERATION * delta)
 	else:
 		speed = move_toward(speed, 0.0, 1.25 * delta)
+	# A heavy coach pitches gently under acceleration and braking instead of moving like a rigid box.
+	var longitudinal_acceleration := (speed - speed_before_control) / maxf(delta, 0.001)
+	var target_pitch := clampf(longitudinal_acceleration * 0.0025, -0.04, 0.055)
+	if bus_visual:
+		bus_visual.rotation.x = lerpf(bus_visual.rotation.x, target_pitch, 1.0 - exp(-4.5 * delta))
 	for lamp in brake_lamps:
 		lamp.visible = braking or handbraking or reversing
 
@@ -1904,7 +1910,8 @@ func _update_engine(delta: float, throttle: bool) -> void:
 
 func _update_hud() -> void:
 	if speed_label:
-		speed_label.text = "SPEED  %03d km/h" % int(round(speed * 3.6))
+		var speed_text := "REVERSE " if speed < -0.5 else "SPEED "
+		speed_label.text = "%s%03d km/h" % [speed_text, int(round(absf(speed) * 3.6))]
 	if distance_label:
 		distance_label.text = "DISTANCE  %.2f km" % (distance_travelled / 1000.0)
 	if route_label:
