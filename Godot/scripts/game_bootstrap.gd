@@ -135,6 +135,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_fill_engine_audio()
+	# Keep the menu's hero coach alive with a slow cinematic front three-quarter orbit.
+	if not game_started and not game_paused and camera:
+		orbit_yaw += delta * 0.10
+		_update_camera(delta)
 	if passenger_dialogue_timer > 0.0:
 		passenger_dialogue_timer = maxf(0.0, passenger_dialogue_timer - delta)
 		if passenger_dialogue_timer == 0.0 and passenger_dialogue_label:
@@ -1489,7 +1493,8 @@ func _toggle_headlights() -> void:
 
 
 func _create_camera() -> void:
-	camera_mode = 3
+	camera_mode = 0
+	orbit_yaw = PI
 	camera = Camera3D.new()
 	camera.fov = 72.0
 	camera.near = 0.08
