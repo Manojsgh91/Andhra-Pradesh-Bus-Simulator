@@ -37,6 +37,9 @@ var speed_label: Label
 var distance_label: Label
 var route_label: Label
 var engine_label: Label
+var rpm_bar: ProgressBar
+var fuel_bar: ProgressBar
+var gear_label: Label
 var passenger_count := 0
 var fare_earned := 0
 var stop_zone := false
@@ -1640,43 +1643,109 @@ func _create_mobile_ui() -> void:
 	_make_touch_control(layer, "◀", "steer_left", wheel_center + Vector2(-62, 0), 48.0)
 	_make_touch_control(layer, "▶", "steer_right", wheel_center + Vector2(62, 0), 48.0)
 
-	# Instrument cluster: speed, revs, gear and operating status stay together at the bottom.
+	# Multi-zone coach instrument panel: speed, tachometer, gear, fuel and trip readouts.
 	var cluster := Panel.new()
-	cluster.position = Vector2(screen.x * 0.5 - 250.0, screen.y - 132.0)
-	cluster.size = Vector2(500, 112)
-	cluster.add_theme_stylebox_override("panel", _button_style(Color(0.008, 0.015, 0.02, 0.86)))
+	cluster.position = Vector2(screen.x * 0.5 - 310.0, screen.y - 148.0)
+	cluster.size = Vector2(620, 126)
+	cluster.add_theme_stylebox_override("panel", _button_style(Color(0.006, 0.012, 0.018, 0.94)))
 	layer.add_child(cluster)
+	var cluster_header := Label.new()
+	cluster_header.text = "APSRTC  •  COACH INSTRUMENTATION"
+	cluster_header.position = Vector2(14, 4)
+	cluster_header.size = Vector2(590, 18)
+	cluster_header.add_theme_font_size_override("font_size", 10)
+	cluster_header.add_theme_color_override("font_color", Color(0.52, 0.72, 0.78))
+	cluster.add_child(cluster_header)
 	speed_label = Label.new()
-	speed_label.position = Vector2(20, 8)
-	speed_label.size = Vector2(190, 62)
+	speed_label.position = Vector2(12, 22)
+	speed_label.size = Vector2(170, 58)
 	speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	speed_label.add_theme_font_size_override("font_size", 42)
-	speed_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+	speed_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	speed_label.add_theme_font_size_override("font_size", 39)
+	speed_label.add_theme_color_override("font_color", Color(0.92, 0.98, 1.0))
 	cluster.add_child(speed_label)
 	var speed_caption := Label.new()
-	speed_caption.text = "km/h  •  SPEED"
-	speed_caption.position = Vector2(20, 66)
-	speed_caption.size = Vector2(190, 20)
+	speed_caption.text = "VEHICLE SPEED  •  km/h"
+	speed_caption.position = Vector2(12, 78)
+	speed_caption.size = Vector2(170, 16)
 	speed_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	speed_caption.add_theme_font_size_override("font_size", 12)
-	speed_caption.add_theme_color_override("font_color", Color(0.68, 0.76, 0.8))
+	speed_caption.add_theme_font_size_override("font_size", 10)
+	speed_caption.add_theme_color_override("font_color", Color(0.58, 0.70, 0.76))
 	cluster.add_child(speed_caption)
+	var divider_a := ColorRect.new()
+	divider_a.position = Vector2(190, 25)
+	divider_a.size = Vector2(1, 88)
+	divider_a.color = Color(0.30, 0.43, 0.48, 0.75)
+	cluster.add_child(divider_a)
+	gear_label = Label.new()
+	gear_label.position = Vector2(204, 25)
+	gear_label.size = Vector2(64, 55)
+	gear_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gear_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	gear_label.add_theme_font_size_override("font_size", 38)
+	gear_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.24))
+	cluster.add_child(gear_label)
+	var gear_caption := Label.new()
+	gear_caption.text = "GEAR"
+	gear_caption.position = Vector2(204, 79)
+	gear_caption.size = Vector2(64, 16)
+	gear_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gear_caption.add_theme_font_size_override("font_size", 10)
+	gear_caption.add_theme_color_override("font_color", Color(0.58, 0.70, 0.76))
+	cluster.add_child(gear_caption)
+	var divider_b := ColorRect.new()
+	divider_b.position = Vector2(278, 25)
+	divider_b.size = Vector2(1, 88)
+	divider_b.color = Color(0.30, 0.43, 0.48, 0.75)
+	cluster.add_child(divider_b)
+	var rpm_caption := Label.new()
+	rpm_caption.text = "ENGINE RPM"
+	rpm_caption.position = Vector2(292, 25)
+	rpm_caption.size = Vector2(145, 17)
+	rpm_caption.add_theme_font_size_override("font_size", 10)
+	rpm_caption.add_theme_color_override("font_color", Color(0.58, 0.70, 0.76))
+	cluster.add_child(rpm_caption)
+	rpm_bar = ProgressBar.new()
+	rpm_bar.position = Vector2(292, 46)
+	rpm_bar.size = Vector2(145, 13)
+	rpm_bar.min_value = 0
+	rpm_bar.max_value = 4000
+	rpm_bar.show_percentage = false
+	rpm_bar.add_theme_stylebox_override("background", _button_style(Color(0.10, 0.16, 0.19, 1.0)))
+	rpm_bar.add_theme_stylebox_override("fill", _button_style(Color(0.20, 0.82, 0.52, 1.0)))
+	cluster.add_child(rpm_bar)
 	engine_label = Label.new()
-	engine_label.position = Vector2(230, 12)
-	engine_label.size = Vector2(245, 34)
-	engine_label.add_theme_font_size_override("font_size", 23)
-	engine_label.add_theme_color_override("font_color", Color(0.36, 1.0, 0.48))
+	engine_label.position = Vector2(292, 64)
+	engine_label.size = Vector2(145, 22)
+	engine_label.add_theme_font_size_override("font_size", 15)
+	engine_label.add_theme_color_override("font_color", Color(0.40, 1.0, 0.62))
 	cluster.add_child(engine_label)
+	var fuel_caption := Label.new()
+	fuel_caption.text = "DIESEL"
+	fuel_caption.position = Vector2(452, 25)
+	fuel_caption.size = Vector2(145, 17)
+	fuel_caption.add_theme_font_size_override("font_size", 10)
+	fuel_caption.add_theme_color_override("font_color", Color(0.58, 0.70, 0.76))
+	cluster.add_child(fuel_caption)
+	fuel_bar = ProgressBar.new()
+	fuel_bar.position = Vector2(452, 46)
+	fuel_bar.size = Vector2(145, 13)
+	fuel_bar.min_value = 0
+	fuel_bar.max_value = 100
+	fuel_bar.show_percentage = false
+	fuel_bar.add_theme_stylebox_override("background", _button_style(Color(0.10, 0.16, 0.19, 1.0)))
+	fuel_bar.add_theme_stylebox_override("fill", _button_style(Color(0.95, 0.66, 0.18, 1.0)))
+	cluster.add_child(fuel_bar)
 	distance_label = Label.new()
-	distance_label.position = Vector2(230, 49)
-	distance_label.size = Vector2(245, 22)
-	distance_label.add_theme_font_size_override("font_size", 13)
+	distance_label.position = Vector2(452, 65)
+	distance_label.size = Vector2(145, 18)
+	distance_label.add_theme_font_size_override("font_size", 11)
 	distance_label.add_theme_color_override("font_color", Color(0.86, 0.9, 0.92))
 	cluster.add_child(distance_label)
 	route_label = Label.new()
-	route_label.position = Vector2(230, 74)
-	route_label.size = Vector2(250, 22)
-	route_label.add_theme_font_size_override("font_size", 12)
+	route_label.position = Vector2(14, 103)
+	route_label.size = Vector2(590, 17)
+	route_label.add_theme_font_size_override("font_size", 10)
 	route_label.add_theme_color_override("font_color", Color(1.0, 0.83, 0.38))
 	cluster.add_child(route_label)
 
@@ -2014,12 +2083,17 @@ func _update_hud() -> void:
 		var speed_text := "REVERSE " if speed < -0.5 else "SPEED "
 		speed_label.text = "%s%03d km/h" % [speed_text, int(round(absf(speed) * 3.6))]
 	if distance_label:
-		distance_label.text = "DISTANCE  %.2f km" % (distance_travelled / 1000.0)
+		distance_label.text = "%.2f km" % (distance_travelled / 1000.0)
 	if route_label:
-		route_label.text = "NEXT: %s  |  PASSENGERS: %d  |  FARE: ₹%d" % [stop_names[current_stop_index], passenger_count, fare_earned]
+		route_label.text = "NEXT STOP: %s   •   ON BOARD: %d/10   •   FARES: ₹%d   •   CASH: ₹%d" % [stop_names[current_stop_index], passenger_count, fare_earned, wallet_balance]
 	if engine_label:
-		var gear_display := "R" if current_gear == 0 else str(current_gear)
-		engine_label.text = "GEAR %s  |  RPM %04d  |  FUEL %.1f%%  |  CASH ₹%d" % [gear_display, int(engine_rpm), fuel_percent, wallet_balance]
+		engine_label.text = "%04d rpm" % int(engine_rpm)
+	if gear_label:
+		gear_label.text = "R" if current_gear == 0 else str(current_gear)
+	if rpm_bar:
+		rpm_bar.value = clampf(engine_rpm, 0.0, 4000.0)
+	if fuel_bar:
+		fuel_bar.value = fuel_percent
 	if save_label and not game_paused:
 		save_label.text = "ROUTE %d/%d  |  MISSION STOPS %d/%d" % [current_stop_index + 1, stop_names.size(), completed_stops % mission_target_stops, mission_target_stops]
 
