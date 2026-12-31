@@ -1125,13 +1125,12 @@ func _show_passenger_dialogue(line: String) -> void:
 
 
 func _spawn_onboard_passengers(boarded: int) -> void:
-	var seat_positions: Array[Vector3] = [
-		Vector3(-0.62, 1.72, -0.35), Vector3(0.62, 1.72, 0.35),
-		Vector3(-0.62, 1.72, 0.55), Vector3(0.62, 1.72, 1.25),
-		Vector3(-0.62, 1.72, 1.43), Vector3(0.62, 1.72, 2.15),
-		Vector3(-0.62, 1.72, 2.31), Vector3(0.62, 1.72, 2.95),
-		Vector3(-0.62, 1.72, 3.15), Vector3(0.62, 1.72, 3.55)
-	]
+	var seat_positions: Array[Vector3] = []
+	# Place visible passengers at the centre of real seat cushions, filling rows from front to back.
+	for row_index in range(5):
+		var seat_z := -0.18 + float(row_index) * 0.68
+		for seat_x: float in [-0.62, 0.62]:
+			seat_positions.append(Vector3(seat_x, 1.70, seat_z - 0.02))
 	var remaining := mini(boarded, seat_positions.size() - onboard_passenger_nodes.size())
 	for i in range(remaining):
 		var passenger := Node3D.new()
@@ -1273,16 +1272,26 @@ func _create_bus() -> void:
 	bus_visual.add_child(driver_head)
 	# Passenger cabin: paired seats, aisle, overhead luggage racks and grab rails.
 	for row_index in range(6):
-		# Tighter coach seating pitch keeps all six paired rows inside the passenger cabin.
+		# Six paired reclining-style coach seats with a clear centre aisle.
 		var seat_z := -0.18 + float(row_index) * 0.68
 		for seat_x: float in [-0.62, 0.62]:
-			_add_box(bus_visual, Vector3(seat_x, 1.08, seat_z), Vector3(0.56, 0.16, 0.58), Color(0.12, 0.22, 0.34))
-			_add_box(bus_visual, Vector3(seat_x, 1.48, seat_z + 0.22), Vector3(0.56, 0.68, 0.16), Color(0.14, 0.26, 0.39))
-			_add_box(bus_visual, Vector3(seat_x, 1.82, seat_z + 0.22), Vector3(0.56, 0.08, 0.18), Color(0.86, 0.72, 0.44))
-			# Upholstered headrest and two short armrests for each passenger seat.
-			_add_box(bus_visual, Vector3(seat_x, 1.87, seat_z + 0.22), Vector3(0.38, 0.16, 0.13), Color(0.16, 0.29, 0.42))
+			var upholstery := Color(0.14, 0.27, 0.40)
+			var upholstery_dark := Color(0.075, 0.13, 0.19)
+			# Metal pedestal and under-seat frame keep the cushions visibly raised from the floor.
+			_add_box(bus_visual, Vector3(seat_x, 0.91, seat_z + 0.02), Vector3(0.12, 0.30, 0.14), Color(0.34, 0.36, 0.37))
+			_add_box(bus_visual, Vector3(seat_x, 1.04, seat_z + 0.02), Vector3(0.48, 0.07, 0.48), upholstery_dark)
+			# Deep seat cushion, front roll and contrasting piping.
+			_add_box(bus_visual, Vector3(seat_x, 1.13, seat_z), Vector3(0.56, 0.18, 0.58), upholstery)
+			_add_box(bus_visual, Vector3(seat_x, 1.20, seat_z - 0.25), Vector3(0.48, 0.045, 0.08), Color(0.86, 0.70, 0.40))
+			# Backrest, lumbar pad and padded headrest.
+			_add_box(bus_visual, Vector3(seat_x, 1.49, seat_z + 0.22), Vector3(0.56, 0.66, 0.16), upholstery)
+			_add_box(bus_visual, Vector3(seat_x, 1.49, seat_z + 0.125), Vector3(0.40, 0.22, 0.035), Color(0.18, 0.34, 0.48))
+			_add_box(bus_visual, Vector3(seat_x, 1.85, seat_z + 0.22), Vector3(0.40, 0.17, 0.15), upholstery_dark)
+			_add_box(bus_visual, Vector3(seat_x, 1.87, seat_z + 0.135), Vector3(0.28, 0.035, 0.025), Color(0.86, 0.70, 0.40))
+			# Two padded armrests with metallic support brackets.
 			for arm_side: float in [-1.0, 1.0]:
-				_add_box(bus_visual, Vector3(seat_x + arm_side * 0.27, 1.30, seat_z + 0.02), Vector3(0.075, 0.075, 0.42), Color(0.22, 0.24, 0.26))
+				_add_box(bus_visual, Vector3(seat_x + arm_side * 0.28, 1.30, seat_z + 0.02), Vector3(0.075, 0.075, 0.42), upholstery_dark)
+				_add_box(bus_visual, Vector3(seat_x + arm_side * 0.28, 1.22, seat_z + 0.02), Vector3(0.035, 0.12, 0.045), Color(0.48, 0.50, 0.51))
 	for side: float in [-1.0, 1.0]:
 		_add_box(bus_visual, Vector3(side * 0.72, 2.42, 0.25), Vector3(0.045, 0.08, 5.25), Color(0.62, 0.65, 0.67))
 		_add_box(bus_visual, Vector3(side * 0.94, 2.34, 0.25), Vector3(0.045, 0.08, 5.25), Color(0.62, 0.65, 0.67))
