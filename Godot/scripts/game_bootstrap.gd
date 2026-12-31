@@ -13,6 +13,7 @@ var bus_destination_display: Label3D
 var camera: Camera3D
 var camera_label: Label
 var clock_label: Label
+var route_progress_bar: ProgressBar
 var orbit_yaw := 0.0
 var orbit_pitch := 0.34
 var wipers_on := false
@@ -2015,7 +2016,7 @@ func _create_mobile_ui() -> void:
 	# Route card and compact navigation schematic, inspired by a real coach dashboard.
 	var route_card := Panel.new()
 	route_card.position = Vector2(24, 20)
-	route_card.size = Vector2(244, 92)
+	route_card.size = Vector2(244, 104)
 	route_card.add_theme_stylebox_override("panel", _button_style(Color(0.015, 0.025, 0.035, 0.78)))
 	layer.add_child(route_card)
 	var route_heading := Label.new()
@@ -2032,9 +2033,19 @@ func _create_mobile_ui() -> void:
 	route_map.add_theme_font_size_override("font_size", 13)
 	route_map.add_theme_color_override("font_color", Color(0.9, 0.93, 0.94))
 	route_card.add_child(route_map)
+	route_progress_bar = ProgressBar.new()
+	route_progress_bar.position = Vector2(12, 62)
+	route_progress_bar.size = Vector2(220, 9)
+	route_progress_bar.min_value = 0.0
+	route_progress_bar.max_value = 100.0
+	route_progress_bar.value = 0.0
+	route_progress_bar.show_percentage = false
+	route_progress_bar.add_theme_stylebox_override("background", _button_style(Color(0.16, 0.20, 0.22, 0.95)))
+	route_progress_bar.add_theme_stylebox_override("fill", _button_style(Color(0.96, 0.70, 0.20, 1.0)))
+	route_card.add_child(route_progress_bar)
 	clock_label = Label.new()
 	clock_label.text = "●  LOCAL TIME  --:--"
-	clock_label.position = Vector2(12, 64)
+	clock_label.position = Vector2(12, 80)
 	clock_label.size = Vector2(220, 18)
 	clock_label.add_theme_font_size_override("font_size", 11)
 	clock_label.add_theme_color_override("font_color", Color(0.86, 0.9, 0.94))
@@ -2566,6 +2577,9 @@ func _update_engine(delta: float, throttle: bool) -> void:
 
 
 func _update_hud() -> void:
+	if route_progress_bar:
+		# Progress is measured by completed service stops, not an invented GPS distance.
+		route_progress_bar.value = float(current_stop_index) / float(maxi(stop_names.size() - 1, 1)) * 100.0
 	if clock_label:
 		clock_label.text = "●  LOCAL TIME  " + Time.get_time_string_from_system().substr(0, 5)
 	if speed_label:
