@@ -51,6 +51,7 @@ var traffic_vehicles: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
 var traffic_directions: Array[float] = []
 var traffic_wheel_groups: Array = []
+var traffic_brake_lamp_groups: Array = []
 var headlights_on := false
 var engine_rpm := 750.0
 var current_gear := 1
@@ -1803,6 +1804,7 @@ func _create_traffic() -> void:
 	var vehicle_types := ["CAR", "VAN", "CAR", "TRUCK", "CAR", "BUS", "VAN", "CAR"]
 	for i in range(vehicle_types.size()):
 		var vehicle_wheels: Array[MeshInstance3D] = []
+		var vehicle_brake_lamps: Array[MeshInstance3D] = []
 		var vehicle := Node3D.new()
 		vehicle.name = "Traffic_%s_%02d" % [vehicle_types[i], i]
 		var direction := -1.0 if i % 2 == 0 else 1.0
@@ -1840,7 +1842,14 @@ func _create_traffic() -> void:
 		_add_box(vehicle, Vector3(0, 0.28, body_length * 0.5 + 0.06), Vector3(body_width * 0.94, 0.16, 0.12), Color(0.42, 0.44, 0.45))
 		for side: float in [-1.0, 1.0]:
 			_add_box(vehicle, Vector3(side * body_width * 0.34, 0.88, -body_length * 0.5 - 0.075), Vector3(0.28, 0.18, 0.055), Color(1.0, 0.91, 0.66))
-			_add_box(vehicle, Vector3(side * body_width * 0.34, 0.88, body_length * 0.5 + 0.075), Vector3(0.28, 0.18, 0.055), Color(0.82, 0.035, 0.025))
+			var tail_lamp := _add_box(vehicle, Vector3(side * body_width * 0.34, 0.88, body_length * 0.5 + 0.075), Vector3(0.28, 0.18, 0.055), Color(0.82, 0.035, 0.025))
+			var tail_material := StandardMaterial3D.new()
+			tail_material.albedo_color = Color(0.82, 0.035, 0.025)
+			tail_material.emission_enabled = true
+			tail_material.emission = Color(0.8, 0.015, 0.008)
+			tail_material.emission_energy_multiplier = 0.35
+			tail_lamp.material_override = tail_material
+			vehicle_brake_lamps.append(tail_lamp)
 			for wheel_z: float in [-body_length * 0.32, body_length * 0.32]:
 				var wheel := MeshInstance3D.new()
 				var wheel_mesh := CylinderMesh.new()
@@ -1869,6 +1878,7 @@ func _create_traffic() -> void:
 		vehicle.set_meta("traffic_width", body_width)
 		traffic_vehicles.append(vehicle)
 		traffic_wheel_groups.append(vehicle_wheels)
+		traffic_brake_lamp_groups.append(vehicle_brake_lamps)
 		traffic_speeds.append(9.0 + float(i % 4) * 1.7)
 		traffic_directions.append(direction)
 
@@ -1885,6 +1895,10 @@ func _update_traffic(delta: float) -> void:
 			if gap > 0.0 and gap < 17.0:
 				speed_factor = minf(speed_factor, clampf((gap - 4.5) / 12.5, 0.18, 1.0))
 		vehicle.position.z += traffic_directions[i] * traffic_speeds[i] * speed_factor * delta
+		for lamp in traffic_brake_lamp_groups[i]:
+			if is_instance_valid(lamp) and lamp.material_override is StandardMaterial3D:
+				var lamp_material := lamp.material_override as StandardMaterial3D
+				lamp_material.emission_energy_multiplier = 1.35 if speed_factor < 0.78 else 0.35
 		for wheel in traffic_wheel_groups[i]:
 			if is_instance_valid(wheel):
 				wheel.rotate_object_local(Vector3.UP, traffic_directions[i] * traffic_speeds[i] * speed_factor * delta / 0.31)
