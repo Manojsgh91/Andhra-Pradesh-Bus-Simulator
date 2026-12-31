@@ -1166,6 +1166,7 @@ func _board_passengers() -> void:
 		for group in stop_passenger_groups:
 			for waiting_passenger in group:
 				if is_instance_valid(waiting_passenger):
+					waiting_passenger.position = waiting_passenger.get_meta("waiting_home_position", waiting_passenger.position)
 					waiting_passenger.visible = true
 	if bus_destination_display:
 		bus_destination_display.text = "APSRTC  |  " + stop_names[current_stop_index]
@@ -1289,6 +1290,7 @@ func _create_waiting_passengers() -> void:
 			var person := Node3D.new()
 			person.name = "WaitingPassenger_%d_%d" % [stop_index, person_index]
 			person.position = Vector3(8.2 + float(person_index % 2) * 1.0, 0.0, positions[stop_index] + float(person_index / 2) * 1.25 - 0.6)
+			person.set_meta("waiting_home_position", person.position)
 			add_child(person)
 			var body := MeshInstance3D.new()
 			var body_mesh := CapsuleMesh.new()
