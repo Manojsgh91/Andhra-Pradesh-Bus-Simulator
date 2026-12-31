@@ -1752,14 +1752,28 @@ func _create_bus() -> void:
 	_add_bus_exterior_details()
 	headlight_left = _make_headlight(Vector3(-0.72, 1.65, -3.4))
 	headlight_right = _make_headlight(Vector3(0.72, 1.65, -3.4))
+	var brake_emission := StandardMaterial3D.new()
+	brake_emission.albedo_color = Color(0.95, 0.02, 0.01)
+	brake_emission.emission_enabled = true
+	brake_emission.emission = Color(1.0, 0.015, 0.005)
+	brake_emission.emission_energy_multiplier = 1.6
+	var indicator_emission := StandardMaterial3D.new()
+	indicator_emission.albedo_color = Color(1.0, 0.55, 0.02)
+	indicator_emission.emission_enabled = true
+	indicator_emission.emission = Color(1.0, 0.34, 0.01)
+	indicator_emission.emission_energy_multiplier = 1.2
 	for x: float in [-0.82, 0.82]:
 		var brake_lamp := _add_box(bus_visual, Vector3(x, 1.12, 3.57), Vector3(0.28, 0.22, 0.06), Color(0.95, 0.02, 0.01))
+		brake_lamp.material_override = brake_emission
 		brake_lamp.visible = false
 		brake_lamps.append(brake_lamp)
 		var indicator := _add_box(bus_visual, Vector3(x, 1.58, 3.58), Vector3(0.22, 0.16, 0.06), Color(1.0, 0.55, 0.02))
+		indicator.material_override = indicator_emission
 		indicator_lamps.append(indicator)
 	var front_left_indicator := _add_box(bus_visual, Vector3(-1.02, 1.48, -3.58), Vector3(0.18, 0.16, 0.06), Color(1.0, 0.55, 0.02))
 	var front_right_indicator := _add_box(bus_visual, Vector3(1.02, 1.48, -3.58), Vector3(0.18, 0.16, 0.06), Color(1.0, 0.55, 0.02))
+	front_left_indicator.material_override = indicator_emission
+	front_right_indicator.material_override = indicator_emission
 	indicator_lamps.append(front_left_indicator)
 	indicator_lamps.append(front_right_indicator)
 	for lamp in indicator_lamps:
