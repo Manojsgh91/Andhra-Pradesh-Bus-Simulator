@@ -196,11 +196,19 @@ func _physics_process(delta: float) -> void:
 	if handbraking:
 		speed = move_toward(speed, 0.0, BRAKE_POWER * 1.8 * delta)
 	elif reversing:
-		speed = move_toward(speed, -8.0, ACCELERATION * 0.55 * delta)
+		# A heavy coach must come to a complete stop before selecting reverse.
+		if speed > 0.15:
+			speed = move_toward(speed, 0.0, BRAKE_POWER * delta)
+		else:
+			speed = move_toward(speed, -8.0, ACCELERATION * 0.55 * delta)
 	elif braking:
 		speed = move_toward(speed, 0.0, BRAKE_POWER * delta)
 	elif throttle:
-		speed = move_toward(speed, MAX_SPEED, ACCELERATION * delta)
+		# Prevent an instant forward/reverse direction change while still rolling backwards.
+		if speed < -0.15:
+			speed = move_toward(speed, 0.0, BRAKE_POWER * delta)
+		else:
+			speed = move_toward(speed, MAX_SPEED, ACCELERATION * delta)
 	else:
 		speed = move_toward(speed, 0.0, 1.25 * delta)
 	# A heavy coach pitches gently under acceleration and braking instead of moving like a rigid box.
@@ -209,7 +217,7 @@ func _physics_process(delta: float) -> void:
 	if bus_visual:
 		bus_visual.rotation.x = lerpf(bus_visual.rotation.x, target_pitch, 1.0 - exp(-4.5 * delta))
 	for lamp in brake_lamps:
-		lamp.visible = braking or handbraking or reversing
+		lamp.visible = braking or handbraking
 
 	var steer_input := float(right) - float(left)
 	steering = move_toward(steering, steer_input, 2.8 * delta)
