@@ -1133,7 +1133,7 @@ func _board_passengers() -> void:
 				break
 			if is_instance_valid(waiting_passenger) and waiting_passenger.visible:
 				# Walk from the shelter queue towards the coach before disappearing inside.
-				var walk_target := waiting_passenger.position + Vector3(-2.0, 0.0, 0.0)
+				var walk_target: Vector3 = waiting_passenger.position + Vector3(-2.0, 0.0, 0.0)
 				var boarding_tween := create_tween()
 				boarding_tween.set_trans(Tween.TRANS_SINE)
 				boarding_tween.set_ease(Tween.EASE_IN_OUT)
