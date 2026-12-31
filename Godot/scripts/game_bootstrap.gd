@@ -793,6 +793,8 @@ func _update_weather() -> void:
 	if not world_environment:
 		return
 	world_environment.fog_enabled = weather_mode == 2
+	# Restore the daylight baseline when weather clears; rain must not permanently darken the world.
+	world_environment.ambient_light_energy = 0.42 if weather_mode == 1 else (0.58 if weather_mode == 2 else 0.72)
 	if weather_mode == 2:
 		world_environment.fog_light_color = Color(0.68, 0.74, 0.78)
 		world_environment.fog_density = 0.012
@@ -802,8 +804,6 @@ func _update_weather() -> void:
 		var wetness := 0.88 if weather_mode == 1 else (0.30 if weather_mode == 2 else 0.0)
 		wet_road_material.set_shader_parameter("wetness", wetness)
 		wet_road_material.set_shader_parameter("rain_time", float(Time.get_ticks_msec()) * 0.001)
-	if weather_mode == 1:
-		world_environment.ambient_light_energy = minf(world_environment.ambient_light_energy, 0.42)
 
 
 func _create_settlement() -> void:
@@ -905,7 +905,8 @@ func _check_traffic_collision(delta: float) -> void:
 		var longitudinal_clearance := 3.6 + half_length + 0.35
 		var lateral_clearance := 1.225 + half_width + 0.25
 		if absf(relative.z) < longitudinal_clearance and absf(relative.x) < lateral_clearance and absf(relative.y) < 2.0:
-			speed = minf(speed, 2.0)
+			# Apply impact braking in either direction, including while reversing.
+			speed = move_toward(speed, 0.0, BRAKE_POWER * 0.85)
 			collision_count += 1
 			wallet_balance = maxi(0, wallet_balance - 100)
 			collision_cooldown = 2.0
