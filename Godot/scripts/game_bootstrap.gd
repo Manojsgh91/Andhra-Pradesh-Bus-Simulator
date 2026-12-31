@@ -1503,6 +1503,61 @@ func _create_bus() -> void:
 			damper.material_override = axle_material
 			bus_visual.add_child(damper)
 
+	# Stage 2 interior pass: driver ergonomics, cockpit controls and passenger-cabin fittings.
+	var driver_seat_base := _add_box(bus_visual, Vector3(0.58, 1.08, -1.08), Vector3(0.66, 0.20, 0.70), Color(0.075, 0.085, 0.095))
+	driver_seat_base.material_override.roughness = 0.72
+	_add_box(bus_visual, Vector3(0.58, 1.48, -0.78), Vector3(0.66, 0.76, 0.20), Color(0.12, 0.20, 0.28))
+	_add_box(bus_visual, Vector3(0.58, 1.94, -0.79), Vector3(0.48, 0.22, 0.20), Color(0.075, 0.12, 0.17))
+	for arm_side: float in [-1.0, 1.0]:
+		_add_box(bus_visual, Vector3(0.58 + arm_side * 0.37, 1.43, -1.02), Vector3(0.10, 0.09, 0.48), Color(0.10, 0.12, 0.14))
+	# Three metal-faced foot pedals sit below the steering column.
+	for pedal_index in range(3):
+		var pedal_x := 0.18 + float(pedal_index) * 0.27
+		var pedal := _add_box(bus_visual, Vector3(pedal_x, 0.79, -2.18), Vector3(0.16, 0.055, 0.22), Color(0.34, 0.37, 0.39))
+		pedal.rotation.x = deg_to_rad(-18.0)
+		_add_box(bus_visual, Vector3(pedal_x, 0.825, -2.18), Vector3(0.12, 0.018, 0.17), Color(0.12, 0.14, 0.15))
+	# Steering wheel spokes and centre boss add depth to the right-hand-drive cockpit.
+	_add_box(bus_visual, Vector3(0.58, 1.92, -2.30), Vector3(0.055, 0.055, 0.42), Color(0.42, 0.45, 0.47))
+	_add_box(bus_visual, Vector3(0.58, 1.92, -2.30), Vector3(0.36, 0.055, 0.055), Color(0.42, 0.45, 0.47))
+	var wheel_boss := MeshInstance3D.new()
+	var wheel_boss_mesh := SphereMesh.new()
+	wheel_boss_mesh.radius = 0.085
+	wheel_boss_mesh.height = 0.12
+	wheel_boss.mesh = wheel_boss_mesh
+	wheel_boss.position = Vector3(0.58, 1.92, -2.30)
+	wheel_boss.material_override = steering_material
+	bus_visual.add_child(wheel_boss)
+	# Console trim, air vents and a row of illuminated rocker switches.
+	_add_box(bus_visual, Vector3(0.58, 1.73, -2.76), Vector3(1.28, 0.10, 0.08), Color(0.22, 0.25, 0.27))
+	for vent_index in range(4):
+		_add_box(bus_visual, Vector3(0.05 + float(vent_index) * 0.22, 1.83, -2.73), Vector3(0.15, 0.055, 0.025), Color(0.045, 0.055, 0.06))
+	for switch_index in range(5):
+		var switch_x := 0.10 + float(switch_index) * 0.19
+		_add_box(bus_visual, Vector3(switch_x, 1.69, -2.72), Vector3(0.10, 0.045, 0.025), Color(0.12, 0.38, 0.28) if switch_index % 2 == 0 else Color(0.68, 0.42, 0.10))
+	# Stainless vertical grab poles and short hanging grips along the passenger aisle.
+	for pole_z: float in [-0.05, 1.35, 2.65]:
+		var grab_pole := MeshInstance3D.new()
+		var pole_mesh := CylinderMesh.new()
+		pole_mesh.top_radius = 0.025
+		pole_mesh.bottom_radius = 0.035
+		pole_mesh.height = 1.12
+		grab_pole.mesh = pole_mesh
+		grab_pole.position = Vector3(-0.02, 1.88, pole_z)
+		var pole_material := StandardMaterial3D.new()
+		pole_material.albedo_color = Color(0.68, 0.70, 0.72)
+		pole_material.metallic = 0.78
+		pole_material.roughness = 0.24
+		grab_pole.material_override = pole_material
+		bus_visual.add_child(grab_pole)
+		_add_box(bus_visual, Vector3(-0.02, 2.43, pole_z), Vector3(0.20, 0.035, 0.20), Color(0.78, 0.70, 0.48))
+	# Warm cabin light strips and emergency-exit markers under the roof.
+	for side: float in [-1.0, 1.0]:
+		var cabin_light := _add_box(bus_visual, Vector3(side * 0.88, 2.57, 0.35), Vector3(0.055, 0.035, 4.85), Color(0.95, 0.82, 0.55))
+		cabin_light.material_override.emission_enabled = true
+		cabin_light.material_override.emission = Color(0.75, 0.58, 0.30)
+	_add_box(bus_visual, Vector3(0, 2.57, 2.95), Vector3(0.52, 0.055, 0.12), Color(0.08, 0.42, 0.20))
+	_add_box(bus_visual, Vector3(0, 2.57, -2.90), Vector3(0.52, 0.055, 0.12), Color(0.08, 0.42, 0.20))
+
 	_add_bus_exterior_details()
 	headlight_left = _make_headlight(Vector3(-0.72, 1.65, -3.4))
 	headlight_right = _make_headlight(Vector3(0.72, 1.65, -3.4))
