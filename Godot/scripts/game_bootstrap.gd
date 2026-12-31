@@ -49,6 +49,7 @@ var stop_served := false
 var current_stop_index := 0
 var traffic_vehicles: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
+var traffic_speed_factors: Array[float] = []
 var traffic_directions: Array[float] = []
 var traffic_wheel_groups: Array = []
 var traffic_brake_lamp_groups: Array = []
@@ -1880,6 +1881,7 @@ func _create_traffic() -> void:
 		traffic_wheel_groups.append(vehicle_wheels)
 		traffic_brake_lamp_groups.append(vehicle_brake_lamps)
 		traffic_speeds.append(9.0 + float(i % 4) * 1.7)
+		traffic_speed_factors.append(1.0)
 		traffic_directions.append(direction)
 
 
@@ -1894,6 +1896,10 @@ func _update_traffic(delta: float) -> void:
 			var gap := (vehicle.position.z - traffic_vehicles[j].position.z) * traffic_directions[i]
 			if gap > 0.0 and gap < 17.0:
 				speed_factor = minf(speed_factor, clampf((gap - 4.5) / 12.5, 0.18, 1.0))
+		# Ease braking more firmly than acceleration to avoid robotic speed changes.
+		var response_rate := 2.4 if speed_factor < traffic_speed_factors[i] else 0.85
+		traffic_speed_factors[i] = move_toward(traffic_speed_factors[i], speed_factor, response_rate * delta)
+		speed_factor = traffic_speed_factors[i]
 		vehicle.position.z += traffic_directions[i] * traffic_speeds[i] * speed_factor * delta
 		for lamp in traffic_brake_lamp_groups[i]:
 			if is_instance_valid(lamp) and lamp.material_override is StandardMaterial3D:
