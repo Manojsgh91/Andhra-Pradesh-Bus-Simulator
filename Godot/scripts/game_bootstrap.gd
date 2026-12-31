@@ -721,6 +721,23 @@ func _create_weather() -> void:
 			frond.rotation.z = -0.18
 
 
+	# Irrigated paddy plots and narrow field bunds extend the settlement into the farmland.
+	for field_index in range(10):
+		var field_side := -1.0 if field_index % 2 == 0 else 1.0
+		var field_z := -340.0 - float(field_index) * 145.0
+		var field_x := field_side * 43.0
+		_add_box(self, Vector3(field_x, -0.39, field_z), Vector3(18.0, 0.08, 28.0), Color(0.20, 0.34, 0.19))
+		_add_box(self, Vector3(field_x, -0.33, field_z), Vector3(17.2, 0.035, 27.2), Color(0.22, 0.38, 0.25))
+		for bund_side: float in [-1.0, 1.0]:
+			_add_box(self, Vector3(field_x + bund_side * 9.0, -0.22, field_z), Vector3(0.32, 0.28, 28.4), Color(0.43, 0.34, 0.20))
+		_add_box(self, Vector3(field_x, -0.22, field_z - 14.0), Vector3(18.2, 0.28, 0.32), Color(0.43, 0.34, 0.20))
+		_add_box(self, Vector3(field_x, -0.22, field_z + 14.0), Vector3(18.2, 0.28, 0.32), Color(0.43, 0.34, 0.20))
+	# A shallow irrigation channel runs beside the outer fields.
+	_add_box(self, Vector3(-35.0, -0.35, -950.0), Vector3(1.1, 0.08, 900.0), Color(0.12, 0.32, 0.38))
+	_add_box(self, Vector3(-35.7, -0.20, -950.0), Vector3(0.18, 0.24, 900.0), Color(0.48, 0.40, 0.27))
+	_add_box(self, Vector3(-34.3, -0.20, -950.0), Vector3(0.18, 0.24, 900.0), Color(0.48, 0.40, 0.27))
+
+
 func _make_wet_road_material() -> ShaderMaterial:
 	var shader := Shader.new()
 	shader.code = """
