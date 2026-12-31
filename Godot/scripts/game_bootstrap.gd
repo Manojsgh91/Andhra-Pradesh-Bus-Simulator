@@ -138,6 +138,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_fill_engine_audio()
+	_update_wipers(delta)
 	# Keep the menu's hero coach alive with a slow cinematic front three-quarter orbit.
 	if not game_started and not game_paused and camera:
 		orbit_yaw += delta * 0.10
@@ -2351,11 +2352,13 @@ func _toggle_wipers() -> void:
 
 
 func _update_wipers(delta: float) -> void:
+	# Wipers sweep continuously while enabled and park at the lower windscreen edge when off.
 	var sweep := sin(Time.get_ticks_msec() * 0.006) * 0.52
 	for i in range(wiper_nodes.size()):
 		var pivot := wiper_nodes[i]
 		if is_instance_valid(pivot):
-			pivot.rotation.z = sweep if wipers_on else lerpf(pivot.rotation.z, 0.0, 1.0 - exp(-8.0 * delta))
+			var target_angle := sweep if wipers_on else 0.0
+			pivot.rotation.z = lerpf(pivot.rotation.z, target_angle, 1.0 - exp(-12.0 * delta))
 
 
 func _toggle_passenger_door() -> void:
