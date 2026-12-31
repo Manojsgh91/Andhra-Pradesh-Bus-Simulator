@@ -880,8 +880,13 @@ func _check_traffic_collision(delta: float) -> void:
 		return
 	for vehicle in traffic_vehicles:
 		# Evaluate clearance in the bus's local frame so impacts remain correct while turning.
+		# Use each vehicle's actual footprint so coaches and lorries register fairly.
 		var relative := bus.to_local(vehicle.global_position)
-		if absf(relative.z) < 3.8 and absf(relative.x) < 2.15 and absf(relative.y) < 2.0:
+		var half_length := float(vehicle.get_meta("traffic_length", 4.1)) * 0.5
+		var half_width := float(vehicle.get_meta("traffic_width", 1.82)) * 0.5
+		var longitudinal_clearance := 3.6 + half_length + 0.35
+		var lateral_clearance := 1.225 + half_width + 0.25
+		if absf(relative.z) < longitudinal_clearance and absf(relative.x) < lateral_clearance and absf(relative.y) < 2.0:
 			speed = minf(speed, 2.0)
 			collision_count += 1
 			wallet_balance = maxi(0, wallet_balance - 100)
@@ -1804,6 +1809,7 @@ func _create_traffic() -> void:
 					side_window.material_override = window_material
 			_add_box(vehicle, Vector3(0, 3.30, 0), Vector3(1.45, 0.12, 1.0), Color(0.24, 0.25, 0.26))
 		vehicle.set_meta("traffic_length", body_length)
+		vehicle.set_meta("traffic_width", body_width)
 		traffic_vehicles.append(vehicle)
 		traffic_speeds.append(9.0 + float(i % 4) * 1.7)
 		traffic_directions.append(direction)
