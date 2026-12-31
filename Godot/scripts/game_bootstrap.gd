@@ -1043,6 +1043,7 @@ func _create_regional_bus_station(town_name: String, station_z: float) -> void:
 	town_board.font_size = 30
 	town_board.pixel_size = 0.014
 	town_board.position = Vector3(0, 4.8, 13.2)
+	town_board.rotation.y = -PI * 0.5
 	town_board.modulate = Color(1.0, 0.94, 0.72)
 	station.add_child(town_board)
 	var office_board := Label3D.new()
@@ -1050,6 +1051,7 @@ func _create_regional_bus_station(town_name: String, station_z: float) -> void:
 	office_board.font_size = 18
 	office_board.pixel_size = 0.012
 	office_board.position = Vector3(13.0, 2.8, -4.7)
+	office_board.rotation.y = -PI * 0.5
 	office_board.modulate = Color.WHITE
 	station.add_child(office_board)
 
@@ -1123,6 +1125,7 @@ func _create_nuzvid_bus_terminal() -> void:
 	road_board.font_size = 38
 	road_board.pixel_size = 0.014
 	road_board.position = Vector3(13.0, 5.2, -300.0)
+	road_board.rotation.y = -PI * 0.5
 	road_board.modulate = Color(1.0, 0.95, 0.72)
 	add_child(road_board)
 
