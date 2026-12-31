@@ -46,6 +46,7 @@ var passenger_count := 0
 var fare_earned := 0
 var stop_zone := false
 var stop_served := false
+var stop_dwell_timer := 0.0
 var current_stop_index := 0
 var traffic_vehicles: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
@@ -263,8 +264,13 @@ func _physics_process(delta: float) -> void:
 	_update_day_night(delta)
 	_update_weather()
 	_update_indicators()
-	if stop_zone and not stop_served and speed < 0.8 and door_open:
-		_board_passengers()
+	if stop_zone and not stop_served and door_open and absf(speed) < 0.8:
+		# Require a short stationary dwell so the exchange cannot trigger while rolling backwards.
+		stop_dwell_timer += delta
+		if stop_dwell_timer >= 1.0:
+			_board_passengers()
+	elif not stop_served:
+		stop_dwell_timer = 0.0
 	_update_traffic(delta)
 	_check_traffic_collision(delta)
 	_update_camera(delta)
@@ -468,7 +474,9 @@ func _create_roadside() -> void:
 		board_text.text = "%s  |  %d KM" % [route_boards[i % route_boards.size()], (i + 1) * 18]
 		board_text.font_size = 24
 		board_text.pixel_size = 0.006
-		board_text.position = Vector3(side * 9.0, 4.25, z - 0.08)
+		board_text.position = Vector3(side * 9.0, 4.25, z + 0.08)
+		# Roadside board faces approaching traffic travelling toward -Z.
+		board_text.rotation.y = 0.0
 		board_text.modulate = Color(1.0, 0.96, 0.82)
 		add_child(board_text)
 
@@ -598,6 +606,8 @@ func _add_bus_exterior_details() -> void:
 	bus_destination_display.font_size = 22
 	bus_destination_display.pixel_size = 0.009
 	bus_destination_display.position = Vector3(0, 2.84, -3.20)
+	# Label3D's front face must point out through the coach's -Z front windscreen.
+	bus_destination_display.rotation.y = PI
 	bus_destination_display.modulate = Color(1.0, 0.82, 0.28)
 	bus_visual.add_child(bus_destination_display)
 	for side: float in [-1.0, 1.0]:
@@ -1118,6 +1128,7 @@ func _create_nuzvid_bus_terminal() -> void:
 func _on_stop_body_entered(body: Node3D) -> void:
 	if body == bus:
 		stop_zone = true
+		stop_dwell_timer = 0.0
 		if not stop_served:
 			_announce_upcoming_stop()
 
@@ -1137,6 +1148,7 @@ func _on_stop_body_exited(body: Node3D) -> void:
 	if body == bus:
 		stop_zone = false
 		stop_served = false
+		stop_dwell_timer = 0.0
 
 
 func _board_passengers() -> void:
@@ -1964,6 +1976,13 @@ func _update_camera(delta: float) -> void:
 	var look_target := bus.global_position + bus.global_transform.basis * look_offset
 	var road_vibration := sin(Time.get_ticks_msec() * 0.035) * clampf(absf(speed) / MAX_SPEED, 0.0, 1.0) * 0.035
 	target.y += road_vibration
+	# Keep the camera on the near side of solid collision geometry instead of allowing it to pass through walls or vehicles.
+	var camera_ray := PhysicsRayQueryParameters3D.create(look_target, target)
+	camera_ray.exclude = [bus.get_rid()]
+	camera_ray.collide_with_areas = false
+	var camera_hit := get_world_3d().direct_space_state.intersect_ray(camera_ray)
+	if not camera_hit.is_empty():
+		target = camera_hit.position + camera_hit.normal * 0.35
 	camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-follow_speed * delta))
 	camera.look_at(look_target, camera_up)
 	if camera_label:
