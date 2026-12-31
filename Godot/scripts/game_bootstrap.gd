@@ -1132,7 +1132,13 @@ func _board_passengers() -> void:
 			if remaining_to_board <= 0:
 				break
 			if is_instance_valid(waiting_passenger) and waiting_passenger.visible:
-				waiting_passenger.visible = false
+				# Walk from the shelter queue towards the coach before disappearing inside.
+				var walk_target := waiting_passenger.position + Vector3(-2.0, 0.0, 0.0)
+				var boarding_tween := create_tween()
+				boarding_tween.set_trans(Tween.TRANS_SINE)
+				boarding_tween.set_ease(Tween.EASE_IN_OUT)
+				boarding_tween.tween_property(waiting_passenger, "position", walk_target, 0.75)
+				boarding_tween.tween_callback(_finish_waiting_passenger_boarding.bind(waiting_passenger))
 				remaining_to_board -= 1
 	passenger_count = onboard_passenger_nodes.size()
 	if boarded > 0:
@@ -1174,9 +1180,18 @@ func _alight_passengers() -> int:
 	for i in range(alighted):
 		var passenger: Node3D = onboard_passenger_nodes.pop_back()
 		if is_instance_valid(passenger):
-			passenger.queue_free()
+			# Briefly scale down as the passenger exits, instead of vanishing instantly.
+			var exit_tween := create_tween()
+			exit_tween.set_trans(Tween.TRANS_SINE)
+			exit_tween.set_ease(Tween.EASE_IN)
+			exit_tween.tween_property(passenger, "scale", Vector3(0.05, 0.05, 0.05), 0.55)
+			exit_tween.tween_callback(passenger.queue_free)
 	return alighted
 
+
+func _finish_waiting_passenger_boarding(passenger: Node3D) -> void:
+	if is_instance_valid(passenger):
+		passenger.visible = false
 
 
 func _update_passenger_animations(delta: float) -> void:
