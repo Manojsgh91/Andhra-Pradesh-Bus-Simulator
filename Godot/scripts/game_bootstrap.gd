@@ -682,6 +682,45 @@ func _create_weather() -> void:
 	add_child(rain_particles)
 
 
+	# Stage 2: a shallow canal crossing beneath the highway with concrete bridge parapets.
+	# The water sits below the road deck so it remains scenery, not a driving obstacle.
+	_add_box(self, Vector3(0, -0.34, -1180.0), Vector3(92.0, 0.10, 24.0), Color(0.10, 0.34, 0.39))
+	_add_box(self, Vector3(0, -0.26, -1192.0), Vector3(92.0, 0.16, 0.55), Color(0.48, 0.45, 0.37))
+	_add_box(self, Vector3(0, -0.26, -1168.0), Vector3(92.0, 0.16, 0.55), Color(0.48, 0.45, 0.37))
+	for side: float in [-1.0, 1.0]:
+		_add_box(self, Vector3(side * 6.55, 0.72, -1180.0), Vector3(0.22, 1.42, 25.0), Color(0.62, 0.62, 0.57))
+		_add_box(self, Vector3(side * 6.55, 1.48, -1180.0), Vector3(0.28, 0.10, 25.0), Color(0.78, 0.78, 0.72))
+		for post_index in range(9):
+			_add_box(self, Vector3(side * 6.55, 1.58, -1191.0 + float(post_index) * 2.75), Vector3(0.30, 0.16, 0.18), Color(0.82, 0.82, 0.76))
+	# Village access road branches off the highway at a signed junction.
+	_add_box(self, Vector3(19.0, -0.015, -650.0), Vector3(25.0, 0.12, 6.4), Color(0.13, 0.14, 0.14))
+	_add_box(self, Vector3(19.0, 0.052, -653.05), Vector3(25.0, 0.025, 0.12), Color(0.91, 0.86, 0.70))
+	_add_box(self, Vector3(19.0, 0.052, -646.95), Vector3(25.0, 0.025, 0.12), Color(0.91, 0.86, 0.70))
+	for dash_index in range(4):
+		_add_box(self, Vector3(9.5 + float(dash_index) * 5.8, 0.055, -650.0), Vector3(2.8, 0.025, 0.12), Color(0.90, 0.86, 0.72))
+	_add_box(self, Vector3(8.7, 2.35, -660.0), Vector3(0.14, 4.7, 0.14), Color(0.40, 0.42, 0.39))
+	_add_box(self, Vector3(8.7, 4.25, -660.0), Vector3(3.0, 0.92, 0.14), Color(0.04, 0.34, 0.17))
+	var junction_sign := Label3D.new()
+	junction_sign.text = "VILLAGE ROAD  |  2 KM"
+	junction_sign.font_size = 22
+	junction_sign.pixel_size = 0.006
+	junction_sign.position = Vector3(8.7, 4.25, -660.09)
+	junction_sign.modulate = Color(1.0, 0.96, 0.82)
+	add_child(junction_sign)
+	# Coconut palms provide a recognisable Andhra coastal and village-road silhouette.
+	for palm_index in range(14):
+		var palm_side := -1.0 if palm_index % 2 == 0 else 1.0
+		var palm_z := -260.0 - float(palm_index) * 128.0
+		var palm_x := palm_side * (18.0 + float(palm_index % 3) * 2.4)
+		var trunk := _add_box(self, Vector3(palm_x, 3.0, palm_z), Vector3(0.34, 6.0, 0.34), Color(0.39, 0.25, 0.13))
+		trunk.rotation.z = palm_side * deg_to_rad(5.0)
+		for frond_index in range(6):
+			var angle := TAU * float(frond_index) / 6.0
+			var frond := _add_box(self, Vector3(palm_x + cos(angle) * 1.35, 5.75 - absf(cos(angle)) * 0.24, palm_z + sin(angle) * 1.35), Vector3(0.22, 0.10, 2.9), Color(0.12, 0.34 + float(frond_index % 2) * 0.06, 0.13))
+			frond.rotation.y = -angle
+			frond.rotation.z = -0.18
+
+
 func _make_wet_road_material() -> ShaderMaterial:
 	var shader := Shader.new()
 	shader.code = """
