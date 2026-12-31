@@ -25,6 +25,8 @@ var camera_mode := 0
 var speed := 0.0
 var steering := 0.0
 var distance_travelled := 0.0
+var suspension_offset := 0.0
+var suspension_velocity := 0.0
 var accel_pressed := false
 var brake_pressed := false
 var reverse_pressed := false
@@ -214,7 +216,15 @@ func _physics_process(delta: float) -> void:
 	# A heavy coach pitches gently under acceleration and braking instead of moving like a rigid box.
 	var longitudinal_acceleration := (speed - speed_before_control) / maxf(delta, 0.001)
 	var target_pitch := clampf(longitudinal_acceleration * 0.0025, -0.04, 0.055)
+	# Spring-damper suspension reacts to braking, acceleration and subtle road undulations.
+	var road_wave := (sin(distance_travelled * 0.72) + sin(distance_travelled * 1.31 + 0.8) * 0.45) * 0.012
+	var speed_bump_scale := clampf(absf(speed) / 12.0, 0.0, 1.0)
+	var suspension_target := road_wave * speed_bump_scale - clampf(longitudinal_acceleration * 0.00045, -0.025, 0.035)
+	var suspension_force := (suspension_target - suspension_offset) * 42.0 - suspension_velocity * 11.5
+	suspension_velocity += suspension_force * delta
+	suspension_offset = clampf(suspension_offset + suspension_velocity * delta, -0.065, 0.065)
 	if bus_visual:
+		bus_visual.position.y = suspension_offset
 		bus_visual.rotation.x = lerpf(bus_visual.rotation.x, target_pitch, 1.0 - exp(-4.5 * delta))
 	for lamp in brake_lamps:
 		lamp.visible = braking or handbraking
