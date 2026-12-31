@@ -1558,6 +1558,40 @@ func _create_bus() -> void:
 	_add_box(bus_visual, Vector3(0, 2.57, 2.95), Vector3(0.52, 0.055, 0.12), Color(0.08, 0.42, 0.20))
 	_add_box(bus_visual, Vector3(0, 2.57, -2.90), Vector3(0.52, 0.055, 0.12), Color(0.08, 0.42, 0.20))
 
+	# Stage 2 exterior pass: framed glazing, rear engine ventilation and coach safety fittings.
+	# Dark rubber seals outline the windscreen and rear glass without obscuring the view.
+	for frame_x: float in [-1.04, 1.04]:
+		_add_box(bus_visual, Vector3(frame_x, 2.35, -3.075), Vector3(0.045, 0.94, 0.055), Color(0.055, 0.065, 0.075))
+		_add_box(bus_visual, Vector3(frame_x, 2.38, 3.075), Vector3(0.045, 0.82, 0.055), Color(0.055, 0.065, 0.075))
+	_add_box(bus_visual, Vector3(0, 2.80, -3.075), Vector3(2.12, 0.045, 0.055), Color(0.055, 0.065, 0.075))
+	_add_box(bus_visual, Vector3(0, 2.80, 3.075), Vector3(2.12, 0.045, 0.055), Color(0.055, 0.065, 0.075))
+	# Rear engine service hatch and horizontal cooling louvers.
+	_add_box(bus_visual, Vector3(0, 1.82, 3.615), Vector3(1.38, 0.92, 0.045), Color(0.12, 0.14, 0.15))
+	for vent_index in range(8):
+		var vent_y := 1.45 + float(vent_index) * 0.105
+		_add_box(bus_visual, Vector3(0, vent_y, 3.65), Vector3(1.12, 0.035, 0.025), Color(0.48, 0.51, 0.52))
+	# Rear service access catches and amber/red reflective corner markers.
+	for side: float in [-1.0, 1.0]:
+		_add_box(bus_visual, Vector3(side * 0.78, 1.83, 3.675), Vector3(0.07, 0.16, 0.025), Color(0.72, 0.74, 0.74))
+		_add_box(bus_visual, Vector3(side * 1.13, 0.66, 3.66), Vector3(0.10, 0.28, 0.035), Color(0.92, 0.72, 0.12))
+		var mudflap := _add_box(bus_visual, Vector3(side * 1.12, 0.30, 2.88), Vector3(0.045, 0.48, 0.48), Color(0.075, 0.08, 0.085))
+		mudflap.material_override.roughness = 0.98
+	# Roof-mounted cooling intake grilles and emergency roof hatch details.
+	for side: float in [-1.0, 1.0]:
+		_add_box(bus_visual, Vector3(side * 0.78, 3.105, 0.25), Vector3(0.28, 0.025, 1.32), Color(0.20, 0.22, 0.23))
+		for grille_index in range(6):
+			var grille_z := -0.28 + float(grille_index) * 0.21
+			_add_box(bus_visual, Vector3(side * 0.78, 3.125, grille_z), Vector3(0.22, 0.018, 0.035), Color(0.58, 0.60, 0.60))
+	_add_box(bus_visual, Vector3(0, 2.84, 1.78), Vector3(0.72, 0.045, 0.82), Color(0.58, 0.60, 0.60))
+	_add_box(bus_visual, Vector3(0, 2.87, 1.78), Vector3(0.58, 0.025, 0.68), Color(0.18, 0.21, 0.22))
+	# Front lower bumper corner guards and recovery points.
+	for side: float in [-1.0, 1.0]:
+		_add_box(bus_visual, Vector3(side * 1.04, 0.48, -3.70), Vector3(0.22, 0.26, 0.12), Color(0.22, 0.24, 0.25))
+		_add_box(bus_visual, Vector3(side * 0.88, 0.34, -3.77), Vector3(0.12, 0.055, 0.08), Color(0.76, 0.78, 0.78))
+	# High-visibility side safety strips continue along the passenger body.
+	for side: float in [-1.0, 1.0]:
+		_add_box(bus_visual, Vector3(side * 1.255, 1.00, 0.0), Vector3(0.025, 0.055, 6.45), Color(0.92, 0.82, 0.48))
+
 	_add_bus_exterior_details()
 	headlight_left = _make_headlight(Vector3(-0.72, 1.65, -3.4))
 	headlight_right = _make_headlight(Vector3(0.72, 1.65, -3.4))
