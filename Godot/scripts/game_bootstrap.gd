@@ -1443,6 +1443,52 @@ func _create_bus() -> void:
 		_add_box(bus_visual, Vector3(side * 1.12, 1.94, -3.48), Vector3(0.10, 1.25, 0.10), Color(0.82, 0.84, 0.85))
 		_add_box(bus_visual, Vector3(side * 1.12, 1.94, 3.48), Vector3(0.10, 1.25, 0.10), Color(0.82, 0.84, 0.85))
 
+
+	# Stage 1 undercarriage: twin chassis rails, crossmembers and visible axle/suspension hardware.
+	for side: float in [-1.0, 1.0]:
+		_add_box(bus_visual, Vector3(side * 0.72, 0.43, 0.0), Vector3(0.16, 0.22, 6.35), Color(0.075, 0.085, 0.095))
+	for cross_z: float in [-2.45, -0.85, 0.85, 2.45]:
+		_add_box(bus_visual, Vector3(0, 0.42, cross_z), Vector3(1.62, 0.16, 0.14), Color(0.12, 0.13, 0.14))
+	for axle_z: float in [-2.35, 2.35]:
+		var axle := MeshInstance3D.new()
+		var axle_mesh := CylinderMesh.new()
+		axle_mesh.top_radius = 0.105
+		axle_mesh.bottom_radius = 0.105
+		axle_mesh.height = 1.95
+		axle.mesh = axle_mesh
+		axle.rotation.z = PI * 0.5
+		axle.position = Vector3(0, 0.56, axle_z)
+		var axle_material := StandardMaterial3D.new()
+		axle_material.albedo_color = Color(0.18, 0.19, 0.20)
+		axle_material.metallic = 0.48
+		axle_material.roughness = 0.72
+		axle.material_override = axle_material
+		bus_visual.add_child(axle)
+		for side: float in [-1.0, 1.0]:
+			var spring := MeshInstance3D.new()
+			var spring_mesh := CylinderMesh.new()
+			spring_mesh.top_radius = 0.16
+			spring_mesh.bottom_radius = 0.16
+			spring_mesh.height = 0.30
+			spring.mesh = spring_mesh
+			spring.position = Vector3(side * 0.72, 0.58, axle_z)
+			var spring_material := StandardMaterial3D.new()
+			spring_material.albedo_color = Color(0.20, 0.22, 0.23)
+			spring_material.metallic = 0.35
+			spring_material.roughness = 0.76
+			spring.material_override = spring_material
+			bus_visual.add_child(spring)
+			var damper := MeshInstance3D.new()
+			var damper_mesh := CylinderMesh.new()
+			damper_mesh.top_radius = 0.055
+			damper_mesh.bottom_radius = 0.055
+			damper_mesh.height = 0.58
+			damper.mesh = damper_mesh
+			damper.position = Vector3(side * 0.93, 0.66, axle_z + (0.18 if axle_z < 0.0 else -0.18))
+			damper.rotation.z = deg_to_rad(18.0) * side
+			damper.material_override = axle_material
+			bus_visual.add_child(damper)
+
 	_add_bus_exterior_details()
 	headlight_left = _make_headlight(Vector3(-0.72, 1.65, -3.4))
 	headlight_right = _make_headlight(Vector3(0.72, 1.65, -3.4))
