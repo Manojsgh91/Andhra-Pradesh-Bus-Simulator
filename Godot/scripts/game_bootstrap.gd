@@ -362,6 +362,27 @@ func _create_road() -> void:
 			_add_box(self, Vector3(side * (ROAD_WIDTH * 0.5 - 0.48), 0.075, float(z - 7)), Vector3(0.12, 0.045, 0.20), Color(0.95, 0.78, 0.30))
 
 
+	# Stage 2 highway pass: paved shoulders, drainage channels and two-sided safety rails.
+	for side: float in [-1.0, 1.0]:
+		_add_box(self, Vector3(side * 7.42, 0.005, -ROAD_LENGTH * 0.5), Vector3(0.78, 0.045, ROAD_LENGTH), Color(0.25, 0.26, 0.25))
+		_add_box(self, Vector3(side * 8.05, -0.12, -ROAD_LENGTH * 0.5), Vector3(0.22, 0.18, ROAD_LENGTH), Color(0.34, 0.35, 0.32))
+		_add_box(self, Vector3(side * 8.05, -0.015, -ROAD_LENGTH * 0.5), Vector3(0.28, 0.035, ROAD_LENGTH), Color(0.48, 0.49, 0.45))
+		# A visual guardrail on each side gives the highway a consistent protected edge.
+		_add_box(self, Vector3(side * 7.62, 0.62, -ROAD_LENGTH * 0.5), Vector3(0.10, 0.12, ROAD_LENGTH), Color(0.52, 0.55, 0.56))
+		for rail_z in range(-40, -int(ROAD_LENGTH), -36):
+			_add_box(self, Vector3(side * 7.62, 0.38, float(rail_z)), Vector3(0.10, 0.72, 0.10), Color(0.42, 0.44, 0.44))
+		# Reflective roadside bollards repeat at safe, readable intervals.
+		for marker_index in range(30):
+			var marker_z := -55.0 - float(marker_index) * 72.0
+			_add_box(self, Vector3(side * 8.45, 0.42, marker_z), Vector3(0.10, 0.82, 0.10), Color(0.88, 0.86, 0.76))
+			_add_box(self, Vector3(side * 8.45, 0.67, marker_z - 0.015), Vector3(0.115, 0.12, 0.12), Color(0.92, 0.58, 0.12))
+	# Textured-looking transverse shoulder rumble marks help communicate the road edge.
+	for rumble_z in range(-90, -int(ROAD_LENGTH), -120):
+		for side: float in [-1.0, 1.0]:
+			for mark_index in range(4):
+				_add_box(self, Vector3(side * (6.98 + float(mark_index) * 0.16), 0.045, float(rumble_z)), Vector3(0.07, 0.025, 2.8), Color(0.72, 0.72, 0.66))
+
+
 func _add_multimesh(parent: Node, source_mesh: Mesh, material: Material, transforms: Array[Transform3D], colors: Array[Color] = []) -> void:
 	# One draw-friendly MultiMesh node represents many repeated scenery objects.
 	if transforms.is_empty():
@@ -428,6 +449,30 @@ func _create_roadside() -> void:
 		board_text.position = Vector3(side * 9.0, 4.25, z - 0.08)
 		board_text.modulate = Color(1.0, 0.96, 0.82)
 		add_child(board_text)
+
+
+	# Small Andhra roadside settlements: tiled-roof homes, shopfronts and compound walls.
+	# These are spaced well beyond the shoulder so they read as a distant village edge.
+	var village_rng := RandomNumberGenerator.new()
+	village_rng.seed = 442091
+	var house_wall_colors: Array[Color] = [Color(0.78, 0.68, 0.51), Color(0.72, 0.74, 0.66), Color(0.82, 0.77, 0.64), Color(0.66, 0.70, 0.68)]
+	for house_index in range(18):
+		var side := -1.0 if house_index % 2 == 0 else 1.0
+		var house_z := -185.0 - float(house_index) * 112.0
+		var house_x := side * village_rng.randf_range(20.0, 31.0)
+		var house_width := village_rng.randf_range(3.8, 5.4)
+		var house_depth := village_rng.randf_range(4.0, 6.2)
+		var wall_color := house_wall_colors[house_index % house_wall_colors.size()]
+		_add_box(self, Vector3(house_x, 1.35, house_z), Vector3(house_width, 2.7, house_depth), wall_color)
+		var roof := _add_box(self, Vector3(house_x, 2.82, house_z), Vector3(house_width + 0.45, 0.22, house_depth + 0.45), Color(0.48, 0.20, 0.12))
+		roof.rotation.z = deg_to_rad(-4.0 if side < 0.0 else 4.0)
+		_add_box(self, Vector3(house_x, 0.82, house_z - house_depth * 0.5 - 0.035), Vector3(0.92, 1.55, 0.08), Color(0.20, 0.15, 0.11))
+		for window_side: float in [-1.0, 1.0]:
+			_add_box(self, Vector3(house_x + window_side * house_width * 0.29, 1.75, house_z - house_depth * 0.5 - 0.045), Vector3(0.62, 0.58, 0.07), Color(0.16, 0.30, 0.34))
+		# A low boundary wall and a small shop sign make the cluster feel inhabited.
+		_add_box(self, Vector3(house_x, 0.38, house_z - house_depth * 0.5 - 2.0), Vector3(house_width + 2.0, 0.72, 0.16), Color(0.58, 0.56, 0.48))
+		if house_index % 3 == 0:
+			_add_box(self, Vector3(house_x, 2.28, house_z - house_depth * 0.5 - 0.10), Vector3(2.1, 0.42, 0.10), Color(0.08, 0.32, 0.20))
 
 
 func _create_visual_polish() -> void:
