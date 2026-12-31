@@ -1006,6 +1006,8 @@ func _create_bus_stops() -> void:
 		stop_sign.font_size = 30
 		stop_sign.pixel_size = 0.012
 		stop_sign.position = Vector3(13.1, 3.3, positions[i] - 0.08)
+		# Roadside boards sit east of the carriageway; face their text west toward approaching traffic.
+		stop_sign.rotation.y = -PI * 0.5
 		stop_sign.modulate = Color(1.0, 0.94, 0.78)
 		add_child(stop_sign)
 		if i != 1:
