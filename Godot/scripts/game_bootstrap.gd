@@ -1940,7 +1940,8 @@ func _toggle_headlights() -> void:
 
 
 func _create_camera() -> void:
-	camera_mode = 0
+	# Start in the elevated rear chase view used by the driving reference.
+	camera_mode = 1
 	orbit_yaw = PI
 	camera = Camera3D.new()
 	camera.fov = 72.0
@@ -1948,8 +1949,8 @@ func _create_camera() -> void:
 	camera.far = 1800.0
 	add_child(camera)
 	camera.make_current()
-	camera.global_position = bus.global_position + Vector3(0, 3.0, -11.5)
-	camera.look_at(bus.global_position + Vector3(0, 1.45, 1.0), Vector3.UP)
+	camera.global_position = bus.global_position + Vector3(0, 3.8, 8.6)
+	camera.look_at(bus.global_position + Vector3(0, 1.55, -8.0), Vector3.UP)
 
 
 func _update_camera(delta: float) -> void:
@@ -1959,9 +1960,11 @@ func _update_camera(delta: float) -> void:
 	var camera_up := Vector3.UP
 	match camera_mode:
 		1:
-			# Close rear chase view.
-			offset = Vector3(0, 2.9, 6.2)
-			look_offset = Vector3(0, 1.55, -8.0)
+			# Elevated rear chase: ease farther back as speed rises and look down the road.
+			var speed_ratio := clampf(absf(speed) / MAX_SPEED, 0.0, 1.0)
+			offset = Vector3(0, 3.8 + speed_ratio * 0.45, 8.6 + speed_ratio * 1.8)
+			look_offset = Vector3(0, 1.45, -10.0 - speed_ratio * 2.0)
+			follow_speed = 4.2
 		2:
 			# Right-hand-drive driver's eye, just behind the dashboard.
 			offset = Vector3(0.58, 2.12, -1.78)
