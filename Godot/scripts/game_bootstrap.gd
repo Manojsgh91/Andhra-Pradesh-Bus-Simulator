@@ -2446,8 +2446,14 @@ func _fill_engine_audio() -> void:
 		# Diesel firing pulses with audible mid-range harmonics for phone speakers.
 		var engine_frequency := 48.0 + engine_rpm / 36.0
 		audio_phase = fmod(audio_phase + TAU * engine_frequency / sample_rate, TAU)
+		var engine_load := clampf((engine_rpm - 700.0) / 2900.0, 0.0, 1.0)
 		var engine_sample := sin(audio_phase) * 0.075 + sin(audio_phase * 2.0) * 0.052 + sin(audio_phase * 3.0) * 0.026 + sin(audio_phase * 5.0) * 0.012
-		var sample := engine_sample
+		engine_sample *= 0.82 + engine_load * 0.28
+		# Subtle rolling-tyre and airflow layers rise with road speed for a fuller coach sound.
+		var road_speed := clampf(absf(speed) / MAX_SPEED, 0.0, 1.0)
+		var road_rumble := sin(audio_phase * 0.31) * 0.012 * road_speed + sin(audio_phase * 0.57) * 0.008 * road_speed
+		var wind_hiss := sin(audio_phase * 7.3 + 0.6) * 0.004 * road_speed
+		var sample := engine_sample + road_rumble + wind_hiss
 		if horn_active:
 			var horn_phase := audio_phase * (445.0 / engine_frequency)
 			sample += (sin(horn_phase) + sin(horn_phase * 1.245) + sin(horn_phase * 2.0) * 0.25) * 0.20
