@@ -2460,18 +2460,26 @@ func _update_engine(delta: float, throttle: bool) -> void:
 		# Reverse is displayed as R and uses a lower-speed diesel load curve.
 		current_gear = 0
 		var reverse_load := clampf(absf(speed) / 8.0, 0.0, 1.0)
-		var reverse_rpm := 1050.0 + reverse_load * 1250.0
-		engine_rpm = move_toward(engine_rpm, reverse_rpm, 2200.0 * delta)
+		var reverse_rpm := 950.0 + reverse_load * 1500.0
+		if throttle:
+			reverse_rpm += 180.0
+		engine_rpm = move_toward(engine_rpm, reverse_rpm, 1900.0 * delta)
 	elif speed < 0.5:
 		current_gear = 1
-		engine_rpm = move_toward(engine_rpm, 750.0 if not throttle else 1250.0, 1800.0 * delta)
+		engine_rpm = move_toward(engine_rpm, 750.0 if not throttle else 1150.0, 1500.0 * delta)
 	else:
-		current_gear = clampi(int(speed / 5.0) + 1, 1, 6)
-		var gear_load := fmod(speed, 5.0) / 5.0
-		var target_rpm := 1050.0 + gear_load * 1850.0
+		# Automatic six-speed coach gearbox with separate upshift/downshift thresholds.
+		# Hysteresis prevents rapid gear hunting when speed sits near a shift point.
+		current_gear = clampi(current_gear, 1, 6)
+		if current_gear < 6 and speed > float(current_gear) * 5.2:
+			current_gear += 1
+		elif current_gear > 1 and speed < float(current_gear - 1) * 4.0:
+			current_gear -= 1
+		var gear_progress := clampf((speed - float(current_gear - 1) * 4.0) / 5.2, 0.0, 1.0)
+		var target_rpm := 900.0 + gear_progress * 2050.0
 		if throttle:
-			target_rpm += 350.0
-		engine_rpm = move_toward(engine_rpm, target_rpm, 2400.0 * delta)
+			target_rpm += 320.0
+		engine_rpm = move_toward(engine_rpm, clampf(target_rpm, 800.0, 3600.0), 1900.0 * delta)
 	if absf(speed) > 0.0 and (throttle or speed < -0.5):
 		fuel_percent = maxf(0.0, fuel_percent - 0.012 * delta)
 
