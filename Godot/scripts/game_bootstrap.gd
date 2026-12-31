@@ -1273,11 +1273,16 @@ func _create_bus() -> void:
 	bus_visual.add_child(driver_head)
 	# Passenger cabin: paired seats, aisle, overhead luggage racks and grab rails.
 	for row_index in range(6):
-		var seat_z := -0.35 + float(row_index) * 0.88
+		# Tighter coach seating pitch keeps all six paired rows inside the passenger cabin.
+		var seat_z := -0.18 + float(row_index) * 0.68
 		for seat_x: float in [-0.62, 0.62]:
-			_add_box(bus_visual, Vector3(seat_x, 1.08, seat_z), Vector3(0.56, 0.16, 0.62), Color(0.12, 0.22, 0.34))
-			_add_box(bus_visual, Vector3(seat_x, 1.48, seat_z + 0.24), Vector3(0.56, 0.68, 0.16), Color(0.14, 0.26, 0.39))
-			_add_box(bus_visual, Vector3(seat_x, 1.82, seat_z + 0.24), Vector3(0.56, 0.08, 0.18), Color(0.86, 0.72, 0.44))
+			_add_box(bus_visual, Vector3(seat_x, 1.08, seat_z), Vector3(0.56, 0.16, 0.58), Color(0.12, 0.22, 0.34))
+			_add_box(bus_visual, Vector3(seat_x, 1.48, seat_z + 0.22), Vector3(0.56, 0.68, 0.16), Color(0.14, 0.26, 0.39))
+			_add_box(bus_visual, Vector3(seat_x, 1.82, seat_z + 0.22), Vector3(0.56, 0.08, 0.18), Color(0.86, 0.72, 0.44))
+			# Upholstered headrest and two short armrests for each passenger seat.
+			_add_box(bus_visual, Vector3(seat_x, 1.87, seat_z + 0.22), Vector3(0.38, 0.16, 0.13), Color(0.16, 0.29, 0.42))
+			for arm_side: float in [-1.0, 1.0]:
+				_add_box(bus_visual, Vector3(seat_x + arm_side * 0.27, 1.30, seat_z + 0.02), Vector3(0.075, 0.075, 0.42), Color(0.22, 0.24, 0.26))
 	for side: float in [-1.0, 1.0]:
 		_add_box(bus_visual, Vector3(side * 0.72, 2.42, 0.25), Vector3(0.045, 0.08, 5.25), Color(0.62, 0.65, 0.67))
 		_add_box(bus_visual, Vector3(side * 0.94, 2.34, 0.25), Vector3(0.045, 0.08, 5.25), Color(0.62, 0.65, 0.67))
