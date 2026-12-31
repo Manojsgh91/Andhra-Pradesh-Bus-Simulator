@@ -1246,6 +1246,21 @@ func _create_waiting_passengers() -> void:
 				person.add_child(leg)
 			group.append(person)
 		stop_passenger_groups.append(group)
+		# Simple APSRTC roadside shelter at each scheduled pickup point.
+		var shelter_x := 11.4
+		_add_box(self, Vector3(shelter_x, 1.42, positions[stop_index]), Vector3(3.8, 0.16, 3.2), Color(0.42, 0.20, 0.12))
+		for post_x: float in [-1.72, 1.72]:
+			for post_z: float in [-1.38, 1.38]:
+				_add_box(self, Vector3(shelter_x + post_x, 1.18, positions[stop_index] + post_z), Vector3(0.12, 2.36, 0.12), Color(0.48, 0.50, 0.50))
+		_add_box(self, Vector3(shelter_x, 0.52, positions[stop_index] + 0.72), Vector3(2.35, 0.12, 0.48), Color(0.24, 0.20, 0.16))
+		_add_box(self, Vector3(shelter_x, 2.68, positions[stop_index] - 1.38), Vector3(2.65, 0.58, 0.10), Color(0.05, 0.30, 0.18))
+		var shelter_sign := Label3D.new()
+		shelter_sign.text = "APSRTC  |  BUS STOP"
+		shelter_sign.font_size = 22
+		shelter_sign.pixel_size = 0.008
+		shelter_sign.position = Vector3(shelter_x, 2.68, positions[stop_index] - 1.45)
+		shelter_sign.modulate = Color(1.0, 0.95, 0.78)
+		add_child(shelter_sign)
 
 
 func _create_bus() -> void:
