@@ -2006,7 +2006,7 @@ func _create_mobile_ui() -> void:
 	# Route card and compact navigation schematic, inspired by a real coach dashboard.
 	var route_card := Panel.new()
 	route_card.position = Vector2(24, 20)
-	route_card.size = Vector2(244, 174)
+	route_card.size = Vector2(244, 92)
 	route_card.add_theme_stylebox_override("panel", _button_style(Color(0.015, 0.025, 0.035, 0.78)))
 	layer.add_child(route_card)
 	var route_heading := Label.new()
@@ -2017,17 +2017,17 @@ func _create_mobile_ui() -> void:
 	route_heading.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35))
 	route_card.add_child(route_heading)
 	var route_map := Label.new()
-	route_map.text = "       ╱╲\n      ╱  ╲\n─────╱    ╲────\n    ●      │\n    │      │\n────┴──────┘"
-	route_map.position = Vector2(12, 32)
-	route_map.size = Vector2(214, 100)
-	route_map.add_theme_font_size_override("font_size", 17)
+	route_map.text = "VJA  →  NUZ  →  GNT  →  TEN"
+	route_map.position = Vector2(12, 34)
+	route_map.size = Vector2(214, 24)
+	route_map.add_theme_font_size_override("font_size", 13)
 	route_map.add_theme_color_override("font_color", Color(0.9, 0.93, 0.94))
 	route_card.add_child(route_map)
 	var route_time := Label.new()
 	route_time.text = "●  ANDHRA HIGHWAY  |  450 KM"
-	route_time.position = Vector2(12, 142)
-	route_time.size = Vector2(220, 22)
-	route_time.add_theme_font_size_override("font_size", 11)
+	route_time.position = Vector2(12, 64)
+	route_time.size = Vector2(220, 18)
+	route_time.add_theme_font_size_override("font_size", 10)
 	route_time.add_theme_color_override("font_color", Color(0.86, 0.9, 0.94))
 	route_card.add_child(route_time)
 
@@ -2243,20 +2243,20 @@ func _create_mobile_ui() -> void:
 	layer.add_child(horn_label)
 	save_label = Label.new()
 	save_label.text = "ROUTE 1  •  SERVICE READY"
-	save_label.position = Vector2(24, 202)
+	save_label.position = Vector2(24, 116)
 	save_label.size = Vector2(240, 22)
 	save_label.add_theme_font_size_override("font_size", 12)
 	save_label.add_theme_color_override("font_color", Color(0.94, 0.9, 0.72))
 	layer.add_child(save_label)
 
 	# Expose the saved coach paint selector as an in-game touch control.
-	var livery_button := _make_control_button(layer, "BUS SKIN", Vector2(24, 236), 112, 36)
+	var livery_button := _make_control_button(layer, "BUS SKIN", Vector2(24, 146), 112, 34)
 	livery_button.pressed.connect(_cycle_bus_livery)
 
 	_create_menu_overlay(layer, screen)
 	passenger_dialogue_label = Label.new()
 	var dialogue_width := maxf(180.0, minf(500.0, screen.x - 32.0))
-	passenger_dialogue_label.position = Vector2((screen.x - dialogue_width) * 0.5, 152.0)
+	passenger_dialogue_label.position = Vector2((screen.x - dialogue_width) * 0.5, 188.0)
 	passenger_dialogue_label.size = Vector2(dialogue_width, 60.0)
 	passenger_dialogue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	passenger_dialogue_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
