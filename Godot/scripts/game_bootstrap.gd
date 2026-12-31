@@ -1408,6 +1408,41 @@ func _create_bus() -> void:
 				lug.material_override = hub_material
 				hub_root.add_child(lug)
 
+	# Stage 1 coach bodywork: layered lower side skirts and distinct luggage-bay panels.
+	# The shallow panels break up the single-box silhouette while keeping the mesh count modest.
+	for side: float in [-1.0, 1.0]:
+		_add_box(bus_visual, Vector3(side * 1.19, 0.36, 0.0), Vector3(0.10, 0.38, 6.72), Color(0.70, 0.72, 0.73))
+		for bay_z: float in [-2.45, -0.95, 0.65, 2.15]:
+			var bay_panel := _add_box(bus_visual, Vector3(side * 1.247, 0.73, bay_z), Vector3(0.035, 0.43, 1.34), Color(0.16, 0.18, 0.20))
+			var bay_material := StandardMaterial3D.new()
+			bay_material.albedo_color = Color(0.16, 0.18, 0.20)
+			bay_material.roughness = 0.58
+			bay_panel.material_override = bay_material
+			_add_box(bus_visual, Vector3(side * 1.27, 0.94, bay_z), Vector3(0.025, 0.025, 1.28), Color(0.86, 0.78, 0.58))
+		# Continuous lower rub rail protects the coach side and visually separates the bays.
+		_add_box(bus_visual, Vector3(side * 1.265, 0.48, 0.0), Vector3(0.035, 0.045, 6.82), Color(0.82, 0.84, 0.85))
+	# Rear axle dual tyres: a coach should have paired tyres on each side for load-bearing stance.
+	for side: float in [-1.0, 1.0]:
+		var inner_rear_tyre := MeshInstance3D.new()
+		var inner_tyre_mesh := CylinderMesh.new()
+		inner_tyre_mesh.top_radius = 0.52
+		inner_tyre_mesh.bottom_radius = 0.52
+		inner_tyre_mesh.height = 0.27
+		inner_rear_tyre.mesh = inner_tyre_mesh
+		inner_rear_tyre.rotation.z = PI * 0.5
+		inner_rear_tyre.position = Vector3(side * 0.88, 0.58, 2.35)
+		var inner_tyre_material := StandardMaterial3D.new()
+		inner_tyre_material.albedo_color = Color(0.035, 0.035, 0.04)
+		inner_tyre_material.roughness = 0.98
+		inner_rear_tyre.material_override = inner_tyre_material
+		bus_visual.add_child(inner_rear_tyre)
+		bus_wheels.append(inner_rear_tyre)
+	# Subtle roof edge rails and front/rear corner caps give the body a finished coach profile.
+	for side: float in [-1.0, 1.0]:
+		_add_box(bus_visual, Vector3(side * 1.12, 2.79, 0.0), Vector3(0.055, 0.055, 6.92), Color(0.76, 0.78, 0.79))
+		_add_box(bus_visual, Vector3(side * 1.12, 1.94, -3.48), Vector3(0.10, 1.25, 0.10), Color(0.82, 0.84, 0.85))
+		_add_box(bus_visual, Vector3(side * 1.12, 1.94, 3.48), Vector3(0.10, 1.25, 0.10), Color(0.82, 0.84, 0.85))
+
 	_add_bus_exterior_details()
 	headlight_left = _make_headlight(Vector3(-0.72, 1.65, -3.4))
 	headlight_right = _make_headlight(Vector3(0.72, 1.65, -3.4))
