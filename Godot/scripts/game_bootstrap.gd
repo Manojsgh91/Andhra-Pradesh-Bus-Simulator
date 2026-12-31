@@ -12,6 +12,7 @@ var bus_visual: Node3D
 var bus_destination_display: Label3D
 var camera: Camera3D
 var camera_label: Label
+var clock_label: Label
 var orbit_yaw := 0.0
 var orbit_pitch := 0.34
 var wipers_on := false
@@ -2031,13 +2032,13 @@ func _create_mobile_ui() -> void:
 	route_map.add_theme_font_size_override("font_size", 13)
 	route_map.add_theme_color_override("font_color", Color(0.9, 0.93, 0.94))
 	route_card.add_child(route_map)
-	var route_time := Label.new()
-	route_time.text = "●  ANDHRA HIGHWAY  |  450 KM"
-	route_time.position = Vector2(12, 64)
-	route_time.size = Vector2(220, 18)
-	route_time.add_theme_font_size_override("font_size", 10)
-	route_time.add_theme_color_override("font_color", Color(0.86, 0.9, 0.94))
-	route_card.add_child(route_time)
+	clock_label = Label.new()
+	clock_label.text = "●  LOCAL TIME  --:--"
+	clock_label.position = Vector2(12, 64)
+	clock_label.size = Vector2(220, 18)
+	clock_label.add_theme_font_size_override("font_size", 11)
+	clock_label.add_theme_color_override("font_color", Color(0.86, 0.9, 0.94))
+	route_card.add_child(clock_label)
 
 	# Compact two-row vehicle function panel keeps the road view clear.
 	var controls_panel := Panel.new()
@@ -2565,6 +2566,8 @@ func _update_engine(delta: float, throttle: bool) -> void:
 
 
 func _update_hud() -> void:
+	if clock_label:
+		clock_label.text = "●  LOCAL TIME  " + Time.get_time_string_from_system().substr(0, 5)
 	if speed_label:
 		var speed_text := "REVERSE " if speed < -0.5 else "SPEED "
 		speed_label.text = "%s%03d km/h" % [speed_text, int(round(absf(speed) * 3.6))]
