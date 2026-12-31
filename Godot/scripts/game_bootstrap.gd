@@ -769,11 +769,14 @@ void fragment() {
 	vec2 uv = UV * vec2(3.0, 180.0);
 	float streak = sin(uv.y * 0.72 + rain_time * 1.8 + sin(uv.x * 2.0) * 1.4);
 	float ripple = smoothstep(0.72, 0.98, streak) * wetness;
+	float puddle_pattern = sin(uv.x * 5.1 + sin(uv.y * 0.08)) * sin(uv.y * 0.19);
+	float puddles = smoothstep(0.42, 0.82, puddle_pattern) * wetness;
+	float moving_glint = smoothstep(0.94, 1.0, sin(uv.y * 0.31 - rain_time * 1.1 + uv.x * 2.0)) * wetness;
 	vec3 dry_color = vec3(0.105, 0.112, 0.12);
-	vec3 wet_color = vec3(0.055, 0.075, 0.09);
-	ALBEDO = mix(dry_color, wet_color, wetness) + vec3(0.035, 0.045, 0.055) * ripple;
-	ROUGHNESS = mix(0.94, 0.24, wetness);
-	METALLIC = 0.08 * wetness;
+	vec3 wet_color = vec3(0.045, 0.062, 0.075);
+	ALBEDO = mix(dry_color, wet_color, wetness) + vec3(0.035, 0.045, 0.055) * ripple + vec3(0.018, 0.024, 0.03) * puddles + vec3(0.05, 0.065, 0.08) * moving_glint;
+	ROUGHNESS = clamp(mix(0.94, 0.20, wetness) + puddles * 0.025, 0.18, 0.96);
+	METALLIC = 0.10 * wetness;
 }
 """
 	var material := ShaderMaterial.new()
