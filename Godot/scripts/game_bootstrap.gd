@@ -50,6 +50,7 @@ var current_stop_index := 0
 var traffic_vehicles: Array[Node3D] = []
 var traffic_speeds: Array[float] = []
 var traffic_directions: Array[float] = []
+var traffic_wheel_groups: Array = []
 var headlights_on := false
 var engine_rpm := 750.0
 var current_gear := 1
@@ -1797,6 +1798,7 @@ func _create_traffic() -> void:
 	var body_colors := [Color(0.12, 0.35, 0.72), Color(0.78, 0.68, 0.12), Color(0.16, 0.48, 0.28), Color(0.62, 0.18, 0.12), Color(0.78, 0.78, 0.74), Color(0.16, 0.17, 0.19), Color(0.78, 0.78, 0.72), Color(0.12, 0.36, 0.62)]
 	var vehicle_types := ["CAR", "VAN", "CAR", "TRUCK", "CAR", "BUS", "VAN", "CAR"]
 	for i in range(vehicle_types.size()):
+		var vehicle_wheels: Array[MeshInstance3D] = []
 		var vehicle := Node3D.new()
 		vehicle.name = "Traffic_%s_%02d" % [vehicle_types[i], i]
 		var direction := -1.0 if i % 2 == 0 else 1.0
@@ -1845,6 +1847,7 @@ func _create_traffic() -> void:
 				wheel.rotation.z = PI * 0.5
 				wheel.position = Vector3(side * (body_width * 0.5 + 0.015), 0.35, wheel_z)
 				vehicle.add_child(wheel)
+				vehicle_wheels.append(wheel)
 		if vehicle_types[i] == "TRUCK":
 			_add_box(vehicle, Vector3(0, 2.25, 1.35), Vector3(2.08, 1.75, 3.2), Color(0.48, 0.42, 0.31))
 			_add_box(vehicle, Vector3(0, 3.15, 1.35), Vector3(2.12, 0.12, 3.25), Color(0.34, 0.31, 0.26))
@@ -1861,6 +1864,7 @@ func _create_traffic() -> void:
 		vehicle.set_meta("traffic_length", body_length)
 		vehicle.set_meta("traffic_width", body_width)
 		traffic_vehicles.append(vehicle)
+		traffic_wheel_groups.append(vehicle_wheels)
 		traffic_speeds.append(9.0 + float(i % 4) * 1.7)
 		traffic_directions.append(direction)
 
@@ -1877,6 +1881,9 @@ func _update_traffic(delta: float) -> void:
 			if gap > 0.0 and gap < 17.0:
 				speed_factor = minf(speed_factor, clampf((gap - 4.5) / 12.5, 0.18, 1.0))
 		vehicle.position.z += traffic_directions[i] * traffic_speeds[i] * speed_factor * delta
+		for wheel in traffic_wheel_groups[i]:
+			if is_instance_valid(wheel):
+				wheel.rotate_object_local(Vector3.UP, traffic_directions[i] * traffic_speeds[i] * speed_factor * delta / 0.31)
 		if traffic_directions[i] < 0.0 and vehicle.position.z < bus.position.z - 55.0:
 			vehicle.position.z = bus.position.z - 310.0 - float(i) * 24.0
 		elif traffic_directions[i] > 0.0 and vehicle.position.z > bus.position.z + 55.0:
