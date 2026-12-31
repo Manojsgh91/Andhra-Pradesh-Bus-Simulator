@@ -1738,54 +1738,93 @@ func _make_headlight(local_position: Vector3) -> SpotLight3D:
 
 
 func _create_traffic() -> void:
-	var colors := [Color(0.12, 0.35, 0.72), Color(0.78, 0.68, 0.12), Color(0.16, 0.48, 0.28), Color(0.62, 0.18, 0.12), Color(0.78, 0.78, 0.74), Color(0.16, 0.17, 0.19)]
-	for i in range(6):
+	# Mixed Indian highway traffic: hatchbacks, utility vans, a goods lorry and a coach.
+	var body_colors := [Color(0.12, 0.35, 0.72), Color(0.78, 0.68, 0.12), Color(0.16, 0.48, 0.28), Color(0.62, 0.18, 0.12), Color(0.78, 0.78, 0.74), Color(0.16, 0.17, 0.19), Color(0.78, 0.78, 0.72), Color(0.12, 0.36, 0.62)]
+	var vehicle_types := ["CAR", "VAN", "CAR", "TRUCK", "CAR", "BUS", "VAN", "CAR"]
+	for i in range(vehicle_types.size()):
 		var vehicle := Node3D.new()
-		vehicle.name = "TrafficVehicle_%d" % i
-		vehicle.position = Vector3(-3.1 if i % 2 == 0 else 3.1, 0.0, -65.0 - float(i) * 85.0)
+		vehicle.name = "Traffic_%s_%02d" % [vehicle_types[i], i]
 		var direction := -1.0 if i % 2 == 0 else 1.0
+		vehicle.position = Vector3(-3.15 if direction < 0.0 else 3.15, 0.0, -70.0 - float(i) * 105.0)
 		if direction > 0.0:
 			vehicle.rotation.y = PI
 		add_child(vehicle)
-		_add_box(vehicle, Vector3(0, 0.75, 0), Vector3(1.8, 1.35, 3.8), colors[i])
-		_add_box(vehicle, Vector3(0, 1.35, -0.25), Vector3(1.55, 0.75, 1.8), Color(0.12, 0.2, 0.25))
-
-		# Windscreen, bumpers and visible front/rear lamps for passing traffic.
-		var windscreen := _add_box(vehicle, Vector3(0, 1.48, -1.02), Vector3(1.42, 0.52, 0.055), Color(0.16, 0.34, 0.42))
-		var glass := StandardMaterial3D.new()
-		glass.albedo_color = Color(0.16, 0.34, 0.42, 0.88)
-		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		glass.roughness = 0.16
-		windscreen.material_override = glass
-		_add_box(vehicle, Vector3(0, 0.28, -1.94), Vector3(1.72, 0.16, 0.10), Color(0.42, 0.44, 0.45))
-		_add_box(vehicle, Vector3(0, 0.28, 1.94), Vector3(1.72, 0.16, 0.10), Color(0.42, 0.44, 0.45))
-		for side in [-1.0, 1.0]:
-			_add_box(vehicle, Vector3(side * 0.62, 0.86, -1.94), Vector3(0.28, 0.18, 0.055), Color(1.0, 0.91, 0.66))
-			_add_box(vehicle, Vector3(side * 0.62, 0.86, 1.94), Vector3(0.28, 0.18, 0.055), Color(0.82, 0.035, 0.025))
-		for side in [-1.0, 1.0]:
-			for z in [-1.25, 1.25]:
+		var body_length := 4.1
+		var body_height := 1.35
+		var body_width := 1.82
+		if vehicle_types[i] == "VAN":
+			body_length = 5.5
+			body_height = 1.85
+			body_width = 1.95
+		elif vehicle_types[i] == "TRUCK":
+			body_length = 7.2
+			body_height = 2.25
+			body_width = 2.05
+		elif vehicle_types[i] == "BUS":
+			body_length = 9.0
+			body_height = 2.85
+			body_width = 2.18
+		_add_box(vehicle, Vector3(0, 0.78, 0), Vector3(body_width, body_height, body_length), body_colors[i])
+		var cabin_z := -body_length * 0.20
+		var cabin_height := 0.72 if vehicle_types[i] == "CAR" else body_height * 0.55
+		_add_box(vehicle, Vector3(0, 1.15 + cabin_height * 0.5, cabin_z), Vector3(body_width * 0.86, cabin_height, body_length * 0.48), Color(0.12, 0.20, 0.25))
+		var glass_material := StandardMaterial3D.new()
+		glass_material.albedo_color = Color(0.15, 0.32, 0.40, 0.88)
+		glass_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glass_material.roughness = 0.18
+		for end_z: float in [-body_length * 0.5 - 0.012, body_length * 0.5 + 0.012]:
+			var glass := _add_box(vehicle, Vector3(0, 1.48, end_z), Vector3(body_width * 0.78, 0.48, 0.045), Color(0.15, 0.32, 0.40))
+			glass.material_override = glass_material
+		_add_box(vehicle, Vector3(0, 0.28, -body_length * 0.5 - 0.06), Vector3(body_width * 0.94, 0.16, 0.12), Color(0.42, 0.44, 0.45))
+		_add_box(vehicle, Vector3(0, 0.28, body_length * 0.5 + 0.06), Vector3(body_width * 0.94, 0.16, 0.12), Color(0.42, 0.44, 0.45))
+		for side: float in [-1.0, 1.0]:
+			_add_box(vehicle, Vector3(side * body_width * 0.34, 0.88, -body_length * 0.5 - 0.075), Vector3(0.28, 0.18, 0.055), Color(1.0, 0.91, 0.66))
+			_add_box(vehicle, Vector3(side * body_width * 0.34, 0.88, body_length * 0.5 + 0.075), Vector3(0.28, 0.18, 0.055), Color(0.82, 0.035, 0.025))
+			for wheel_z: float in [-body_length * 0.32, body_length * 0.32]:
 				var wheel := MeshInstance3D.new()
 				var wheel_mesh := CylinderMesh.new()
-				wheel_mesh.top_radius = 0.28
-				wheel_mesh.bottom_radius = 0.28
+				wheel_mesh.top_radius = 0.31 if vehicle_types[i] != "CAR" else 0.27
+				wheel_mesh.bottom_radius = wheel_mesh.top_radius
 				wheel_mesh.height = 0.18
 				wheel.mesh = wheel_mesh
 				wheel.rotation.z = PI * 0.5
-				wheel.position = Vector3(side * 0.92, 0.35, z)
+				wheel.position = Vector3(side * (body_width * 0.5 + 0.015), 0.35, wheel_z)
 				vehicle.add_child(wheel)
+		if vehicle_types[i] == "TRUCK":
+			_add_box(vehicle, Vector3(0, 2.25, 1.35), Vector3(2.08, 1.75, 3.2), Color(0.48, 0.42, 0.31))
+			_add_box(vehicle, Vector3(0, 3.15, 1.35), Vector3(2.12, 0.12, 3.25), Color(0.34, 0.31, 0.26))
+		elif vehicle_types[i] == "BUS":
+			for window_index in range(5):
+				var window_z := -2.9 + float(window_index) * 1.35
+				for side: float in [-1.0, 1.0]:
+					var side_window := _add_box(vehicle, Vector3(side * 1.105, 2.05, window_z), Vector3(0.035, 0.82, 1.05), Color(0.13, 0.30, 0.38))
+					var window_material := StandardMaterial3D.new()
+					window_material.albedo_color = Color(0.13, 0.30, 0.38, 0.86)
+					window_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+					side_window.material_override = window_material
+			_add_box(vehicle, Vector3(0, 3.30, 0), Vector3(1.45, 0.12, 1.0), Color(0.24, 0.25, 0.26))
+		vehicle.set_meta("traffic_length", body_length)
 		traffic_vehicles.append(vehicle)
-		traffic_speeds.append(10.0 + float(i % 3) * 2.0)
+		traffic_speeds.append(9.0 + float(i % 4) * 1.7)
 		traffic_directions.append(direction)
 
 
 func _update_traffic(delta: float) -> void:
 	for i in range(traffic_vehicles.size()):
 		var vehicle := traffic_vehicles[i]
-		vehicle.position.z += traffic_directions[i] * traffic_speeds[i] * delta
-		if traffic_directions[i] < 0.0 and vehicle.position.z < bus.position.z - 45.0:
-			vehicle.position.z = bus.position.z - 260.0 - float(i) * 18.0
-		elif traffic_directions[i] > 0.0 and vehicle.position.z > bus.position.z + 45.0:
-			vehicle.position.z = bus.position.z - 300.0 - float(i) * 24.0
+		var speed_factor := 1.0
+		# Same-lane following: ease off when a slower vehicle is directly ahead.
+		for j in range(traffic_vehicles.size()):
+			if i == j or traffic_directions[i] != traffic_directions[j]:
+				continue
+			var gap := (vehicle.position.z - traffic_vehicles[j].position.z) * traffic_directions[i]
+			if gap > 0.0 and gap < 17.0:
+				speed_factor = minf(speed_factor, clampf((gap - 4.5) / 12.5, 0.18, 1.0))
+		vehicle.position.z += traffic_directions[i] * traffic_speeds[i] * speed_factor * delta
+		if traffic_directions[i] < 0.0 and vehicle.position.z < bus.position.z - 55.0:
+			vehicle.position.z = bus.position.z - 310.0 - float(i) * 24.0
+		elif traffic_directions[i] > 0.0 and vehicle.position.z > bus.position.z + 55.0:
+			vehicle.position.z = bus.position.z - 350.0 - float(i) * 27.0
 
 
 func _toggle_headlights() -> void:
