@@ -1,5 +1,7 @@
 extends Node3D
 
+const InstrumentGauge = preload("res://scripts/instrument_gauge.gd")
+
 const ROAD_LENGTH := 2300.0
 const ROAD_WIDTH := 14.0
 const MAX_SPEED := 22.2 # 80 km/h service-bus speed limit
@@ -44,6 +46,8 @@ var engine_label: Label
 var rpm_bar: ProgressBar
 var fuel_bar: ProgressBar
 var gear_label: Label
+var speed_gauge: Control
+var tachometer_gauge: Control
 var passenger_count := 0
 var fare_earned := 0
 var stop_zone := false
@@ -2127,8 +2131,8 @@ func _create_mobile_ui() -> void:
 	var cluster := Panel.new()
 	var cluster_scale := minf(1.0, screen.x / 900.0)
 	cluster.scale = Vector2(cluster_scale, cluster_scale)
-	cluster.position = Vector2((screen.x - 620.0 * cluster_scale) * 0.5, screen.y - 148.0 * cluster_scale)
-	cluster.size = Vector2(620, 126)
+	cluster.position = Vector2((screen.x - 620.0 * cluster_scale) * 0.5, screen.y - 158.0 * cluster_scale)
+	cluster.size = Vector2(620, 140)
 	cluster.add_theme_stylebox_override("panel", _button_style(Color(0.006, 0.012, 0.018, 0.94)))
 	layer.add_child(cluster)
 	var cluster_header := Label.new()
@@ -2230,6 +2234,35 @@ func _create_mobile_ui() -> void:
 	route_label.add_theme_font_size_override("font_size", 10)
 	route_label.add_theme_color_override("font_color", Color(1.0, 0.83, 0.38))
 	cluster.add_child(route_label)
+
+	# Twin analogue dials based on the supplied gameplay reference: speed and engine RPM.
+	speed_gauge = InstrumentGauge.new()
+	speed_gauge.set("title", "SPEED")
+	speed_gauge.set("unit", "km/h")
+	speed_gauge.set("maximum", 120.0)
+	speed_gauge.set("accent", Color(0.25, 0.88, 0.72, 1.0))
+	speed_gauge.position = Vector2(8, 7)
+	speed_gauge.size = Vector2(126, 126)
+	cluster.add_child(speed_gauge)
+	tachometer_gauge = InstrumentGauge.new()
+	tachometer_gauge.set("title", "ENGINE RPM")
+	tachometer_gauge.set("unit", "rpm")
+	tachometer_gauge.set("maximum", 4000.0)
+	tachometer_gauge.set("accent", Color(1.0, 0.68, 0.22, 1.0))
+	tachometer_gauge.position = Vector2(140, 7)
+	tachometer_gauge.size = Vector2(126, 126)
+	cluster.add_child(tachometer_gauge)
+	# Keep the existing data labels and controls alive while the analogue dials
+	# become the primary speed/RPM readouts.
+	speed_label.visible = false
+	rpm_caption.visible = false
+	rpm_bar.visible = false
+	gear_label.position = Vector2(286, 25)
+	gear_label.size = Vector2(66, 55)
+	gear_caption.position = Vector2(286, 79)
+	engine_label.position = Vector2(354, 64)
+	engine_label.size = Vector2(88, 22)
+	engine_label.add_theme_font_size_override("font_size", 12)
 
 	# Right-side gear selector and large accelerator/brake touch pads.
 	var gear_panel := Panel.new()
@@ -2591,6 +2624,10 @@ func _update_hud() -> void:
 	if speed_label:
 		var speed_text := "REVERSE " if speed < -0.5 else "SPEED "
 		speed_label.text = "%s%03d km/h" % [speed_text, int(round(absf(speed) * 3.6))]
+	if speed_gauge:
+		speed_gauge.set("value", absf(speed) * 3.6)
+	if tachometer_gauge:
+		tachometer_gauge.set("value", engine_rpm)
 	if distance_label:
 		distance_label.text = "%.2f km" % (distance_travelled / 1000.0)
 	if route_label:
