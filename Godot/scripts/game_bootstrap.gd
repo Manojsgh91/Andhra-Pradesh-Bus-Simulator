@@ -462,10 +462,19 @@ func _create_roadside() -> void:
 			var x := side * rng.randf_range(12.0, 29.0)
 			var trunk_height := rng.randf_range(2.0, 3.5)
 			trunk_transforms.append(Transform3D(Basis().scaled(Vector3(0.625, trunk_height * 0.5, 0.625)), Vector3(x, trunk_height * 0.5, z)))
-			var crown_radius := rng.randf_range(1.3, 2.1)
-			crown_transforms.append(Transform3D(Basis().scaled(Vector3(crown_radius, crown_radius, crown_radius)), Vector3(x, trunk_height + 1.2, z)))
+			# Three overlapping canopy lobes give each tree a fuller, less spherical silhouette.
+			var crown_radius := rng.randf_range(1.25, 1.85)
+			var crown_center := Vector3(x, trunk_height + 1.25, z)
+			crown_transforms.append(Transform3D(Basis().scaled(Vector3(crown_radius, crown_radius * 0.92, crown_radius)), crown_center))
 			var green := rng.randf_range(0.28, 0.42)
 			crown_colors.append(Color(0.12, green, 0.13))
+			for lobe_index in range(2):
+				var lobe_angle := float(lobe_index) * PI + rng.randf_range(-0.28, 0.28)
+				var lobe_offset := Vector3(cos(lobe_angle) * crown_radius * 0.58, rng.randf_range(-0.12, 0.18), sin(lobe_angle) * crown_radius * 0.48)
+				var lobe_scale := crown_radius * rng.randf_range(0.62, 0.76)
+				crown_transforms.append(Transform3D(Basis().scaled(Vector3(lobe_scale, lobe_scale * rng.randf_range(0.82, 1.0), lobe_scale)), crown_center + lobe_offset))
+				var shade := rng.randf_range(-0.035, 0.035)
+				crown_colors.append(Color(0.12, clampf(green + shade, 0.22, 0.48), 0.13))
 	_add_multimesh(self, trunk_mesh, trunk_material, trunk_transforms)
 	_add_multimesh(self, crown_mesh, crown_material, crown_transforms, crown_colors)
 
