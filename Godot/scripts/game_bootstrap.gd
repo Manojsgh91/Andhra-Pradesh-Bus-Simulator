@@ -790,9 +790,17 @@ void fragment() {
 	float puddle_pattern = sin(uv.x * 5.1 + sin(uv.y * 0.08)) * sin(uv.y * 0.19);
 	float puddles = smoothstep(0.42, 0.82, puddle_pattern) * wetness;
 	float moving_glint = smoothstep(0.94, 1.0, sin(uv.y * 0.31 - rain_time * 1.1 + uv.x * 2.0)) * wetness;
+	// Fine and medium-scale procedural aggregate gives the asphalt a visible grain
+	// without adding texture files or expensive per-frame geometry on Android.
+	vec2 fine_cell = floor(uv * vec2(86.0, 12.0));
+	float fine_grain = fract(sin(dot(fine_cell, vec2(127.1, 311.7))) * 43758.5453);
+	vec2 coarse_cell = floor(uv * vec2(18.0, 3.0));
+	float coarse_grain = fract(sin(dot(coarse_cell, vec2(269.5, 183.3))) * 24634.6345);
+	float asphalt_grain = (fine_grain - 0.5) * 0.022 + (coarse_grain - 0.5) * 0.035;
 	vec3 dry_color = vec3(0.105, 0.112, 0.12);
 	vec3 wet_color = vec3(0.045, 0.062, 0.075);
-	ALBEDO = mix(dry_color, wet_color, wetness) + vec3(0.035, 0.045, 0.055) * ripple + vec3(0.018, 0.024, 0.03) * puddles + vec3(0.05, 0.065, 0.08) * moving_glint;
+	vec3 asphalt_color = mix(dry_color, wet_color, wetness);
+	ALBEDO = asphalt_color + vec3(asphalt_grain) + vec3(0.035, 0.045, 0.055) * ripple + vec3(0.018, 0.024, 0.03) * puddles + vec3(0.05, 0.065, 0.08) * moving_glint;
 	ROUGHNESS = clamp(mix(0.94, 0.20, wetness) + puddles * 0.025, 0.18, 0.96);
 	METALLIC = 0.10 * wetness;
 }
