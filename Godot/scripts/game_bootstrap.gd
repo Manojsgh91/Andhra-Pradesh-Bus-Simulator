@@ -613,6 +613,31 @@ func _create_visual_polish() -> void:
 
 func _add_bus_exterior_details() -> void:
 	# Front fascia, mirrors, destination board, roof equipment and wheel hubs.
+
+	# Side identity panels make the coach read as an APSRTC service from the chase view.
+	for side: float in [-1.0, 1.0]:
+		var operator_mark := Label3D.new()
+		operator_mark.name = "APSRTCOperatorMark"
+		operator_mark.text = "A P S R T C"
+		operator_mark.font_size = 28
+		operator_mark.pixel_size = 0.010
+		operator_mark.position = Vector3(side * 1.205, 1.22, 0.10)
+		operator_mark.rotation.y = PI * 0.5 * side
+		operator_mark.modulate = Color(1.0, 0.91, 0.68)
+		operator_mark.outline_size = 5
+		operator_mark.outline_modulate = Color(0.10, 0.12, 0.13, 1.0)
+		bus_visual.add_child(operator_mark)
+		var service_mark := Label3D.new()
+		service_mark.name = "CoachServiceMark"
+		service_mark.text = "ANDHRA PRADESH  |  STATE ROAD TRANSPORT"
+		service_mark.font_size = 12
+		service_mark.pixel_size = 0.008
+		service_mark.position = Vector3(side * 1.207, 1.02, 0.10)
+		service_mark.rotation.y = PI * 0.5 * side
+		service_mark.modulate = Color(0.94, 0.95, 0.91)
+		service_mark.outline_size = 4
+		service_mark.outline_modulate = Color(0.10, 0.12, 0.13, 1.0)
+		bus_visual.add_child(service_mark)
 	_add_box(bus_visual, Vector3(0, 1.02, -3.62), Vector3(1.25, 0.28, 0.10), Color(0.10, 0.12, 0.13))
 	_add_box(bus_visual, Vector3(0, 0.72, -3.61), Vector3(1.9, 0.12, 0.12), Color(0.68, 0.70, 0.68))
 	_add_box(bus_visual, Vector3(0, 2.88, -3.12), Vector3(1.65, 0.30, 0.12), Color(0.025, 0.08, 0.10))
