@@ -721,6 +721,15 @@ func _add_bus_exterior_details() -> void:
 		for marker_z in [-2.55, -1.35, 0.0, 1.35, 2.55]:
 			_add_box(bus_visual, Vector3(side * 1.225, 0.94, marker_z), Vector3(0.035, 0.10, 0.20), Color(1.0, 0.48, 0.06))
 		_add_box(bus_visual, Vector3(side * 1.22, 0.24, -2.82), Vector3(0.10, 0.08, 0.72), Color(0.28, 0.29, 0.30))
+	# Distinct luggage-bay doors, recessed seams and metal pull handles on both coach sides.
+	for side: float in [-1.0, 1.0]:
+		for bay_z: float in [-1.42, 0.0, 1.42]:
+			_add_box(bus_visual, Vector3(side * 1.207, 0.78, bay_z), Vector3(0.028, 0.50, 1.30), Color(0.10, 0.12, 0.13, 0.42))
+			_add_box(bus_visual, Vector3(side * 1.226, 0.91, bay_z + 0.43), Vector3(0.018, 0.055, 0.13), Color(0.66, 0.68, 0.67))
+			_add_box(bus_visual, Vector3(side * 1.226, 0.91, bay_z - 0.43), Vector3(0.018, 0.055, 0.13), Color(0.66, 0.68, 0.67))
+		# Small dark latch plates give the storage doors visible hardware.
+		for latch_z in [-1.42, 0.0, 1.42]:
+			_add_box(bus_visual, Vector3(side * 1.231, 0.80, latch_z), Vector3(0.018, 0.12, 0.055), Color(0.035, 0.045, 0.05))
 	# Rear lamp clusters and a broad lower bumper complete the coach silhouette.
 	for side: float in [-1.0, 1.0]:
 		_add_box(bus_visual, Vector3(side * 0.94, 1.18, 3.69), Vector3(0.22, 0.52, 0.08), Color(0.12, 0.12, 0.13))
