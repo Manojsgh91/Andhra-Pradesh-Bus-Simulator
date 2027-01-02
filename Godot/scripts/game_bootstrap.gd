@@ -1992,8 +1992,14 @@ func _update_camera(delta: float) -> void:
 	camera_ray.collide_with_areas = false
 	var camera_hit := get_world_3d().direct_space_state.intersect_ray(camera_ray)
 	if not camera_hit.is_empty():
-		target = camera_hit.position + camera_hit.normal * 0.35
-	camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-follow_speed * delta))
+		# Move the camera back toward the bus along its boom. Using the hit normal
+		# can push the camera underneath overhead canopies and into the obstruction.
+		var boom_direction := (target - look_target).normalized()
+		target = camera_hit.position - boom_direction * 0.45
+		# Never smooth through the wall/roof we just detected.
+		camera.global_position = target
+	else:
+		camera.global_position = camera.global_position.lerp(target, 1.0 - exp(-follow_speed * delta))
 	camera.look_at(look_target, camera_up)
 	if camera_label:
 		var names := ["360 ORBIT", "REAR CHASE", "DRIVER VIEW", "FRONT VIEW", "TOP VIEW"]
